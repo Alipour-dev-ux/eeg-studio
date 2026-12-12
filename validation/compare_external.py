@@ -1,0 +1,203 @@
+"""Compare EEG Studio with reference tools. RUN THIS ON YOUR OWN COMPUTER (needs the reference packages).
+
+    pip install antropy mne mne-connectivity            # plus optionally: neurokit2 mne-features
+    python -m validation.compare_external --out validation_results            # synthetic epochs
+    python -m validation.compare_external --epochs-dir D:/lemon_epochs --out validation_results   # real epochs (*-epo.fif)
+
+Tools that are not installed are skipped and listed in the report. Thresholds are read from validation/thresholds.json
+(fixed before the first run). Written files: results.csv (one row per measure and tool) and REPORT.md.
+Parts of this script that need the reference packages were not run by the author of the kit: if a call fails,
+the error is recorded in the report instead of stopping the run; send the report back for a fix.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import traceback
+from pathlib import Path
+
+import numpy as np
+
+from eeg_studio.core import measures as M
+from eeg_studio.core.connectivity_extra import coherence_matrix, wpli_debiased_matrix
+from eeg_studio.core.measures_extra import permutation_entropy, sample_entropy
+from validation import synthetic as S
+
+TH = json.loads((Path(__file__).with_name("thresholds.json")).read_text())
+FS = 250.0
+
+
+def version_of(mod):
+    try:
+        return getattr(importlib.import_module(mod), "__version__", "unknown")
+    except Exception:
+        return None
+
+
+# ───── data ─────
+def synthetic_epochs(n_ep=40, n_ch=6, n_t=1000, seed=1):
+    """Mixed synthetic epochs: pink-ish (cumulative white blended with white) plus a 10 Hz rhythm of random phase."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(n_t) / FS
+    out = np.empty((n_ep, n_ch, n_t))
+    for e in range(n_ep):
+        for c in range(n_ch):
+            w = rng.standard_normal(n_t)
+            slow = np.cumsum(rng.standard_normal(n_t)) * 0.05
+            out[e, c] = w + slow + 0.7 * np.sin(2 * np.pi * 10 * t + rng.uniform(0, 2 * np.pi))
+    return out
+
+
+def load_epochs(folder):
+    import mne
+    arrs = []
+    for p in sorted(Path(folder).glob("*-epo.fif")):
+        ep = mne.read_epochs(p, preload=True, verbose="ERROR")
+        arrs.append(ep.get_data())
+        global FS
+        FS = float(ep.info["sfreq"])
+    if not arrs:
+        raise SystemExit(f"no *-epo.fif files in {folder}")
+    n = min(a.shape[1] for a in arrs)
+    return np.concatenate([a[:, :n, :] for a in arrs], axis=0)
+
+
+# ───── agreement metrics ─────
+def agree(a, b):
+    a, b = np.asarray(a, float).ravel(), np.asarray(b, float).ravel()
+    k = np.isfinite(a) & np.isfinite(b)
+    a, b = a[k], b[k]
+    if len(a) < 3:
+        return dict(n=len(a), pearson=np.nan, spearman=np.nan, median_abs_rel_diff=np.nan, max_abs_rel_diff=np.nan)
+    from scipy.stats import pearsonr, spearmanr
+    rel = np.abs(a - b) / np.maximum(np.abs(b), 1e-12)
+    return dict(n=len(a), pearson=float(pearsonr(a, b)[0]), spearman=float(spearmanr(a, b)[0]),
+                median_abs_rel_diff=float(np.median(rel)), max_abs_rel_diff=float(rel.max()))
+
+
+def verdict(m, kind):
+    t = TH[kind]
+    if kind == "exact":
+        return m["max_abs_rel_diff"] <= t["max_abs_rel_diff"]
+    if kind == "close":
+        return m["pearson"] >= t["pearson_r_min"] and m["median_abs_rel_diff"] <= t["median_abs_rel_diff_max"]
+    return m["spearman"] >= t["spearman_rho_min"]
+
+
+# ───── single-channel comparisons (per channel-epoch series) ─────
+def per_series(data, fn, max_series=400):
+    flat = data.reshape(-1, data.shape[-1])[:max_series]
+    return np.array([fn(x) for x in flat], float)
+
+
+def single_channel_checks(data, results, notes):
+    # (measure, ours, [(tool, module, ref_fn, kind)])
+    jobs = []
+    try:
+        import antropy as ant
+        jobs += [
+            ("perm_entropy(order=3)", lambda x: permutation_entropy(x, 3, 1, True),
+             "antropy", lambda x: ant.perm_entropy(x, order=3, delay=1, normalize=True), "close"),
+            ("sample_entropy(m=2,r=0.2)", lambda x: sample_entropy(x, 2, 0.2),
+             "antropy", lambda x: ant.sample_entropy(x, order=2), "close"),
+            ("higuchi_fd(kmax=10)", lambda x: M.higuchi_fd(x, 10), "antropy", lambda x: ant.higuchi_fd(x, kmax=10), "close"),
+            ("katz_fd", M.katz_fd, "antropy", ant.katz_fd, "close"),
+            ("petrosian_fd", M.petrosian_fd, "antropy", ant.petrosian_fd, "close"),
+            ("hjorth_mobility(per sample)", lambda x: M.hjorth_parameters(x)["Hjorth_Mobility"],
+             "antropy", lambda x: ant.hjorth_params(x)[0], "close"),
+            ("hjorth_complexity", lambda x: M.hjorth_parameters(x)["Hjorth_Complexity"],
+             "antropy", lambda x: ant.hjorth_params(x)[1], "close"),
+            ("spectral_entropy(fft)", lambda x: M.spectral_entropy(x, FS),
+             "antropy", lambda x: ant.spectral_entropy(x, sf=FS, method="fft", normalize=True), "ranking"),
+        ]
+    except ImportError:
+        notes.append("antropy not installed: entropy and fractal comparisons skipped")
+    try:
+        import neurokit2 as nk
+        jobs += [
+            ("perm_entropy(order=3)", lambda x: permutation_entropy(x, 3, 1, True), "neurokit2",
+             lambda x: nk.entropy_permutation(x, dimension=3, delay=1)[0], "ranking"),
+            ("higuchi_fd(kmax=10)", lambda x: M.higuchi_fd(x, 10), "neurokit2",
+             lambda x: nk.fractal_higuchi(x, k_max=10)[0], "close"),
+        ]
+    except ImportError:
+        notes.append("neurokit2 not installed: skipped")
+    for name, ours, tool, ref, kind in jobs:
+        try:
+            a, b = per_series(data, ours), per_series(data, ref)
+            m = agree(a, b)
+            results.append(dict(measure=name, tool=tool, tool_version=version_of(tool if tool != "neurokit2" else "neurokit2"),
+                                kind=kind, passed=bool(verdict(m, kind)), **m, error=""))
+        except Exception:
+            results.append(dict(measure=name, tool=tool, tool_version=None, kind=kind, passed=False,
+                                n=0, pearson=np.nan, spearman=np.nan, median_abs_rel_diff=np.nan, max_abs_rel_diff=np.nan,
+                                error=traceback.format_exc(limit=2).replace("\n", " | ")))
+
+
+# ───── connectivity comparison (matrices over channel pairs) ─────
+def connectivity_checks(data, results, notes, band=(8.0, 13.0)):
+    try:
+        import mne
+        from mne_connectivity import spectral_connectivity_epochs
+    except ImportError:
+        notes.append("mne / mne-connectivity not installed: connectivity comparison skipped")
+        return
+    n_ch = data.shape[1]
+    info = mne.create_info(n_ch, FS, "eeg")
+    epochs = mne.EpochsArray(data, info, verbose="ERROR")
+    iu = np.triu_indices(n_ch, 1)
+    def mne_mat(method, mode):
+        con = spectral_connectivity_epochs(epochs, method=method, mode=mode, fmin=band[0], fmax=band[1],
+                                           faverage=True, verbose="ERROR")
+        d = np.asarray(con.get_data(output="dense")).squeeze()          # lower triangle filled
+        d = d + d.T - np.diag(np.diag(d)) if np.allclose(np.triu(d, 1), 0) else d
+        return d
+    for name, ours_fn, method, kind in [
+        ("coherence 8-13 Hz", lambda: coherence_matrix(data, FS, *band), "coh", "close"),
+        ("wPLI^2 debiased 8-13 Hz", lambda: wpli_debiased_matrix(data, FS, *band), "wpli2_debiased", "ranking"),
+    ]:
+        try:
+            a = ours_fn()[iu]
+            b = mne_mat(method, "fourier")[iu]
+            m = agree(a, b)
+            results.append(dict(measure=name, tool="mne-connectivity", tool_version=version_of("mne_connectivity"), kind=kind,
+                                passed=bool(verdict(m, kind)), **m, error=""))
+        except Exception:
+            results.append(dict(measure=name, tool="mne-connectivity", tool_version=version_of("mne_connectivity"), kind=kind,
+                                passed=False, n=0, pearson=np.nan, spearman=np.nan, median_abs_rel_diff=np.nan,
+                                max_abs_rel_diff=np.nan, error=traceback.format_exc(limit=2).replace("\n", " | ")))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--epochs-dir", help="folder of *-epo.fif files (real data); default: synthetic epochs")
+    ap.add_argument("--out", default="validation_results")
+    a = ap.parse_args()
+    data = load_epochs(a.epochs_dir) if a.epochs_dir else synthetic_epochs()
+    notes, results = [], []
+    single_channel_checks(data, results, notes)
+    connectivity_checks(data, results, notes)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    import pandas as pd
+    df = pd.DataFrame(results)
+    df.to_csv(out / "results.csv", index=False)
+    lines = ["# Validation report", "", f"Data: {'real epochs from ' + a.epochs_dir if a.epochs_dir else 'synthetic epochs'}; "
+             f"shape {data.shape}; sfreq {FS} Hz", f"Thresholds: validation/thresholds.json (version {TH['version']})", "",
+             "| measure | reference tool | version | rule | pearson | spearman | median rel diff | max rel diff | passed |", "|---|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        lines.append(f"| {r['measure']} | {r['tool']} | {r['tool_version']} | {r['kind']} | {r['pearson']:.4f} | {r['spearman']:.4f} | "
+                     f"{r['median_abs_rel_diff']:.4g} | {r['max_abs_rel_diff']:.4g} | {'yes' if r['passed'] else 'NO'} |")
+    errs = [r for r in results if r["error"]]
+    if errs:
+        lines += ["", "## Errors (send these back)", ""] + [f"- {r['measure']} / {r['tool']}: {r['error']}" for r in errs]
+    if notes:
+        lines += ["", "## Skipped"] + [f"- {n}" for n in notes]
+    lines += ["", "A failure is not automatically a bug: explain it (definition, windowing, estimator) before judging."]
+    (out / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,17 @@
+{
+  "_comment": "Agreement thresholds fixed BEFORE running the comparison (committed with the kit). Do not change them after seeing results; if a threshold is changed, say so and why in the paper.",
+  "version": 1,
+  "exact":   {"max_abs_rel_diff": 1e-6, "note": "same definition, same parameters: values must agree to numerical precision"},
+  "close":   {"pearson_r_min": 0.99, "median_abs_rel_diff_max": 0.02, "note": "same measure, implementation differences expected (windowing, estimator)"},
+  "ranking": {"spearman_rho_min": 0.90, "note": "different estimator of the same construct (e.g. Hilbert PLV vs spectral PLV): only the ordering is required to agree"},
+  "known_answer": {
+    "white_noise_perm_entropy_min": 0.99,
+    "white_noise_higuchi_fd": [1.9, 2.1],
+    "brownian_higuchi_fd": [1.4, 1.6],
+    "sine_higuchi_fd_max": 1.1,
+    "white_noise_spectral_entropy_abs_tol": 0.02,
+    "coherence_equal_snr_abs_tol": 0.05,
+    "zero_lag_wpli_abs_max": 0.05,
+    "lagged_wpli_min": 0.5
+  }
+}
