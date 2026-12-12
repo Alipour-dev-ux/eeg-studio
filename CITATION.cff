@@ -2,10 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "EEG Studio: Feature Extraction"
 version: "1.13.0"
-type: software
+type: python based windows software
 license: MIT
 date-released: "2026-12-11"
-# TODO before the first public release: ORCID, repository URL and the Zenodo DOI.
 authors:
   - given-names: "Mohammad T."
     family-names: "Alipour"
