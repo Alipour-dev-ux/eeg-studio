@@ -1,0 +1,4 @@
+# Optional libraries (each only needed for one method; the program tells you when one is missing).
+# Installed automatically by the updater / Hub > Optional libraries; safe to skip.
+specparam
+shap

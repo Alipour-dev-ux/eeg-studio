@@ -1,0 +1,11 @@
+numpy
+scipy
+pandas
+matplotlib
+networkx
+scikit-learn
+statsmodels
+openpyxl
+mne
+mne-connectivity
+PySide6
