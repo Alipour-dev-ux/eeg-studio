@@ -37,7 +37,10 @@ The tests use synthetic signals with known answers and a fake MNE layer for the 
 
 If you use EEG Studio in your work, please cite it using [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button on the right of the repository page). A DOI will be added after the first archived release. Version history: [CHANGELOG.md](CHANGELOG.md).
 
-Author: Mohammad T. Alipour (ORCID: https://orcid.org/0009-0006-0437-2655)
+Author:
+Mohammad T. Alipour 
+(ORCID: https://orcid.org/0009-0006-0437-2655)
+(doi: "10.5281/zenodo.25130056")
 
 License: MIT. EEG Studio is a research tool and is not a medical device; it must not be used for diagnosis.
 ## Licence
