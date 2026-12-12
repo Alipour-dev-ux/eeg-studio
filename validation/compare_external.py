@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from eeg_studio.core import measures as M
-from eeg_studio.core.connectivity_extra import coherence_matrix, wpli_debiased_matrix
+from eeg_studio.core.connectivity_extra import _band_cross_spectra, coherence_matrix, wpli_debiased_matrix
 from eeg_studio.core.measures_extra import permutation_entropy, sample_entropy
 from validation import synthetic as S
 
@@ -136,6 +136,19 @@ def single_channel_checks(data, results, notes):
 
 
 # ───── connectivity comparison (matrices over channel pairs) ─────
+def coherence_magnitude_matrix(data, sfreq, fmin, fmax):
+    """|E[Sxy]| / sqrt(E[Sxx] E[Syy]) averaged over the frequency bins of the band (the definition MNE-Connectivity
+    calls 'coh'). EEG Studio's own coherence is the SQUARED version; this helper exists only for the comparison."""
+    X = _band_cross_spectra(np.asarray(data, float), sfreq, fmin, fmax)
+    n_ep = X.shape[0]
+    S = np.einsum("eif,ejf->ijf", X, X.conj()) / n_ep
+    d = np.real(np.einsum("iif->if", S))
+    m = (np.abs(S) / np.sqrt(d[:, None, :] * d[None, :, :] + 1e-30)).mean(-1)
+    np.fill_diagonal(m, 0.0)
+    return m
+
+
+
 def connectivity_checks(data, results, notes, band=(8.0, 13.0)):
     try:
         import mne
@@ -154,7 +167,10 @@ def connectivity_checks(data, results, notes, band=(8.0, 13.0)):
         d = d + d.T - np.diag(np.diag(d)) if np.allclose(np.triu(d, 1), 0) else d
         return d
     for name, ours_fn, method, kind in [
-        ("coherence 8-13 Hz", lambda: coherence_matrix(data, FS, *band), "coh", "close"),
+        ("magnitude-squared coherence 8-13 Hz (EEG Studio) vs MNE 'coh' (not squared): definitions differ",
+         lambda: coherence_matrix(data, FS, *band), "coh", "close"),
+        ("coherence magnitude 8-13 Hz (same definition as MNE 'coh')",
+         lambda: coherence_magnitude_matrix(data, FS, *band), "coh", "close"),
         ("wPLI^2 debiased 8-13 Hz", lambda: wpli_debiased_matrix(data, FS, *band), "wpli2_debiased", "ranking"),
     ]:
         try:

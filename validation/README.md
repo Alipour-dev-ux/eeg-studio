@@ -11,3 +11,9 @@ Phase 2 of the software-paper plan: show that the numbers are right.
 
 Reading a failure: first ask whether the two tools define the measure the same way (window, normalisation, tolerance).
 A documented difference is a result, not a bug.
+
+## First comparison run (12 Dec 2026, Python 3.15.2, synthetic epochs)
+Entropy and fractal measures agreed with antropy 0.2.3 and NeuroKit2 0.3.0 to rounding error; debiased wPLI^2 agreed with
+MNE-Connectivity 0.9.0 to rounding error. The one failure was coherence: EEG Studio reports magnitude-squared coherence,
+MNE-Connectivity's `coh` is the non-squared magnitude |E[Sxy]|/sqrt(E[Sxx]E[Syy]) (its documentation). The failing row is kept in
+the report on purpose; a second row compares with the matching definition.
