@@ -2,9 +2,11 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "EEG Studio: Feature Extraction"
 version: "1.13.0"
-type: python based windows software
+type: software
 license: MIT
 date-released: "2026-12-11"
+repository-code: "https://github.com/Alipour-dev-ux/eeg-studio"
 authors:
   - given-names: "Mohammad T."
     family-names: "Alipour"
+    orcid: "https://orcid.org/0009-0006-0437-2655"
