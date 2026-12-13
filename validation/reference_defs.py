@@ -99,3 +99,76 @@ def lz_binary_ref(bits):
         c += 1
         i += l
     return c
+
+
+# ───── graph metrics: independent numpy implementations (no networkx) ─────
+def graph_threshold_ref(mat, pct=80.0):
+    """Symmetrise (use |value|), keep edges at or above the pct-th percentile of the positive upper-triangle values."""
+    m = np.abs(np.nan_to_num(np.asarray(mat, float)))
+    m = np.triu(m, 1)
+    m = m + m.T
+    iu = np.triu_indices(len(m), 1)
+    pos = m[iu][m[iu] > 0]
+    thr = np.percentile(pos, pct)
+    m[m < thr] = 0
+    np.fill_diagonal(m, 0)
+    return m
+
+
+def _distances(w):
+    """All-pairs shortest path lengths with edge length 1/weight (Floyd-Warshall)."""
+    n = len(w)
+    d = np.full((n, n), np.inf)
+    d[w > 0] = 1.0 / w[w > 0]
+    np.fill_diagonal(d, 0)
+    for k in range(n):
+        d = np.minimum(d, d[:, [k]] + d[[k], :])
+    return d
+
+
+def graph_metrics_ref(w):
+    n = len(w)
+    d = _distances(w)
+    off = ~np.eye(n, dtype=bool)
+    out = {"Degree_Avg": float((w > 0).sum() / n)}
+    inv = np.zeros((n, n))
+    inv[np.isfinite(d) & off] = 1.0 / d[np.isfinite(d) & off]
+    out["Global_Efficiency"] = float(inv[off].sum() / (n * (n - 1)))
+    # characteristic path length on the largest connected component
+    comp = [set(np.flatnonzero(np.isfinite(d[i]))) for i in range(n)]
+    big = sorted(max(comp, key=len))
+    if len(big) > 1:
+        sub = d[np.ix_(big, big)]
+        out["Path_Length"] = float(sub[~np.eye(len(big), dtype=bool)].mean())
+    else:
+        out["Path_Length"] = 0.0
+    # weighted clustering (Onnela et al. 2005): weights scaled by the largest weight
+    wh = w / w.max()
+    k = (w > 0).sum(1).astype(float)
+    cube = np.cbrt(wh)
+    tri = np.diag(cube @ cube @ cube)
+    c = np.where(k > 1, tri / np.maximum(k * (k - 1), 1), 0.0)
+    out["Clustering_Avg"] = float(c.mean())
+    # betweenness: count shortest paths with tolerance, Brandes-free brute force
+    tol = 1e-9
+    sigma = np.zeros((n, n))
+    for s in range(n):
+        order = np.argsort(d[s])
+        sigma[s, s] = 1.0
+        for t in order:
+            if t == s or not np.isfinite(d[s, t]):
+                continue
+            sigma[s, t] = sum(sigma[s, v] for v in range(n)
+                              if w[v, t] > 0 and abs(d[s, v] + 1.0 / w[v, t] - d[s, t]) < tol and d[s, v] < d[s, t])
+    bc = np.zeros(n)
+    for s in range(n):
+        for t in range(n):
+            if s == t or not np.isfinite(d[s, t]):
+                continue
+            for v in range(n):
+                if v in (s, t):
+                    continue
+                if abs(d[s, v] + d[v, t] - d[s, t]) < tol:
+                    bc[v] += sigma[s, v] * sigma[v, t] / sigma[s, t]
+    out["Betweenness_Avg"] = float((bc / ((n - 1) * (n - 2))).mean())
+    return out
