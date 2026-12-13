@@ -113,6 +113,18 @@ def single_channel_checks(data, results, notes):
             ("spectral_entropy(fft)", lambda x: M.spectral_entropy(x, FS),
              "antropy", lambda x: ant.spectral_entropy(x, sf=FS, method="fft", normalize=True), "ranking"),
         ]
+        # ── round 2 (13 Dec 2026): more measures; rules fixed in thresholds.json version 2 ──
+        from eeg_studio.core.measures_entropy import approximate_entropy
+        jobs += [
+            ("zero_crossing_rate (EEG Studio divides by N, antropy by N-1)", M.zero_crossing_rate,
+             "antropy", lambda x: ant.num_zerocross(x, normalize=True), "close"),
+            ("lempel_ziv_complexity (median split, normalised)", M.lempel_ziv_complexity,
+             "antropy", lambda x: ant.lziv_complexity("".join(str(int(b)) for b in (x > np.median(x))), normalize=True), "close"),
+            ("approximate_entropy(m=2,r=0.2)", lambda x: approximate_entropy(x, 2, 0.2),
+             "antropy", lambda x: ant.app_entropy(x, order=2), "close"),
+            ("DFA (scale ranges differ)", M.detrended_fluctuation_original,
+             "antropy", ant.detrended_fluctuation, "ranking"),
+        ]
     except ImportError:
         notes.append("antropy not installed: entropy and fractal comparisons skipped")
     try:
@@ -122,6 +134,12 @@ def single_channel_checks(data, results, notes):
              lambda x: nk.entropy_permutation(x, dimension=3, delay=1)[0], "ranking"),
             ("higuchi_fd(kmax=10)", lambda x: M.higuchi_fd(x, 10), "neurokit2",
              lambda x: nk.fractal_higuchi(x, k_max=10)[0], "close"),
+        ]
+        from eeg_studio.core.measures_dynamics import sevcik_fd
+        jobs += [
+            ("sevcik_fd", sevcik_fd, "neurokit2", lambda x: nk.fractal_sevcik(x)[0], "close"),
+            ("hurst_exponent (dispersional vs NeuroKit2 estimator)", M.hurst_exponent, "neurokit2",
+             lambda x: nk.fractal_hurst(x)[0], "ranking"),
         ]
     except ImportError:
         notes.append("neurokit2 not installed: skipped")

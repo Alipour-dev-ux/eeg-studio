@@ -51,3 +51,51 @@ def katz_fd_ref(x):
     d = np.max(np.abs(x - x[0]))
     n = L / a
     return float(np.log10(n) / (np.log10(n) + np.log10(d / L)))
+
+
+def approximate_entropy_ref(x, m=2, r=0.2):
+    """Pincus (1991): ApEn = phi_m - phi_{m+1}; phi_k = mean log of the fraction of k-templates within r*SD (Chebyshev,
+    self-matches included), over all N-k+1 templates."""
+    x = np.asarray(x, float)
+    n = len(x)
+    tol = r * x.std()
+    def phi(k):
+        t = [x[i:i + k] for i in range(n - k + 1)]
+        logs = []
+        for a in t:
+            c = sum(1 for b in t if np.max(np.abs(a - b)) <= tol)
+            logs.append(np.log(c / len(t)))
+        return float(np.mean(logs))
+    return phi(m) - phi(m + 1)
+
+
+def tkeo_ref(x):
+    """Kaiser (1990): psi[n] = x[n]^2 - x[n-1]*x[n+1]; the two end points copy their neighbour (the convention EEG Studio uses)."""
+    x = np.asarray(x, float)
+    psi = np.empty(len(x))
+    for i in range(1, len(x) - 1):
+        psi[i] = x[i] ** 2 - x[i - 1] * x[i + 1]
+    psi[0], psi[-1] = psi[1], psi[-2]
+    return float(psi.mean()), float(psi.max())
+
+
+def sevcik_fd_ref(x):
+    """Sevcik (1998): normalise the waveform into the unit square, D = 1 + ln(L) / ln(2(N-1))."""
+    x = np.asarray(x, float)
+    n = len(x)
+    y = (x - x.min()) / (x.max() - x.min())
+    L = sum(np.hypot(y[i + 1] - y[i], 1.0 / (n - 1)) for i in range(n - 1))
+    return float(1 + np.log(L) / np.log(2 * (n - 1)))
+
+
+def lz_binary_ref(bits):
+    """Lempel-Ziv (1976) complexity by exhaustive parsing: number of new components when scanning left to right."""
+    s = "".join(str(int(b)) for b in bits)
+    n, i, c = len(s), 0, 0
+    while i < n:
+        l = 1
+        while i + l <= n and s[i:i + l] in s[:i + l - 1]:
+            l += 1
+        c += 1
+        i += l
+    return c

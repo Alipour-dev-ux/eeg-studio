@@ -1,17 +1,59 @@
 {
-  "_comment": "Agreement thresholds fixed BEFORE running the comparison (committed with the kit). Do not change them after seeing results; if a threshold is changed, say so and why in the paper.",
-  "version": 1,
-  "exact":   {"max_abs_rel_diff": 1e-6, "note": "same definition, same parameters: values must agree to numerical precision"},
-  "close":   {"pearson_r_min": 0.99, "median_abs_rel_diff_max": 0.02, "note": "same measure, implementation differences expected (windowing, estimator)"},
-  "ranking": {"spearman_rho_min": 0.90, "note": "different estimator of the same construct (e.g. Hilbert PLV vs spectral PLV): only the ordering is required to agree"},
+  "_comment": "Agreement thresholds fixed BEFORE running the comparison (committed with the kit). Do not change them after seeing results; if a threshold is changed, say so and why in the paper. Version 2 (13 Dec 2026) ADDS the 'known_answer_round2' block and the external-comparison rules for round 2; the version 1 values are unchanged. The new values were derived from theory before the new tests were run.",
+  "version": 2,
+  "exact": {
+    "max_abs_rel_diff": 1e-06,
+    "note": "same definition, same parameters: values must agree to numerical precision"
+  },
+  "close": {
+    "pearson_r_min": 0.99,
+    "median_abs_rel_diff_max": 0.02,
+    "note": "same measure, implementation differences expected (windowing, estimator)"
+  },
+  "ranking": {
+    "spearman_rho_min": 0.9,
+    "note": "different estimator of the same construct (e.g. Hilbert PLV vs spectral PLV): only the ordering is required to agree"
+  },
   "known_answer": {
     "white_noise_perm_entropy_min": 0.99,
-    "white_noise_higuchi_fd": [1.9, 2.1],
-    "brownian_higuchi_fd": [1.4, 1.6],
+    "white_noise_higuchi_fd": [
+      1.9,
+      2.1
+    ],
+    "brownian_higuchi_fd": [
+      1.4,
+      1.6
+    ],
     "sine_higuchi_fd_max": 1.1,
     "white_noise_spectral_entropy_abs_tol": 0.02,
     "coherence_equal_snr_abs_tol": 0.05,
     "zero_lag_wpli_abs_max": 0.05,
     "lagged_wpli_min": 0.5
+  },
+  "known_answer_round2": {
+    "band_power_white_noise_rel_tol": 0.1,
+    "band_power_sine_rel_tol": 0.05,
+    "iaf_sine_abs_tol_hz": 0.5,
+    "sef_white_noise_abs_tol_hz": 2.0,
+    "zcr_sine_abs_tol": 0.005,
+    "tkeo_sine_rel_tol": 0.05,
+    "uniform_kurtosis_abs_tol": 0.05,
+    "dfa_white_noise": [
+      0.4,
+      0.6
+    ],
+    "dfa_brownian": [
+      1.35,
+      1.65
+    ],
+    "hurst_white_noise": [
+      0.4,
+      0.6
+    ],
+    "lz_random_normalized": [
+      0.9,
+      1.1
+    ],
+    "lz_sine_max": 0.3
   }
 }

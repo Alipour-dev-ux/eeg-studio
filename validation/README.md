@@ -22,3 +22,11 @@ the report on purpose; a second row compares with the matching definition.
 1. `py -m validation.make_epochs --data <LEMON folder> --out <epochs folder> --n-subjects 20 --condition EC`
    (EEG Studio's own loading and preprocessing; the first 20 subjects in sorted order; manifest.json records every choice).
 2. `py -m validation.compare_external --epochs-dir <epochs folder> --out validation_results_lemon`
+
+## Round 2 (13 Dec 2026): more single-channel measures
+`tests/test_validation_round2.py` (CI): band powers, IAF, spectral edge, zero crossings, line length, energy, statistics,
+TKEO, approximate entropy, Sevcik FD, DFA, Hurst and Lempel-Ziv against theory (white noise, sine, Brownian motion, uniform
+distribution) and independent definitions. `compare_external.py` adds antropy (zero crossings, Lempel-Ziv, approximate
+entropy, DFA) and NeuroKit2 (Sevcik, Hurst). Thresholds: `thresholds.json` version 2 (new values derived from theory
+before the new tests were run). Not covered yet: correlation dimension, Lyapunov, RQA, MF-DFA, EMD, DWT, specparam,
+the connectivity measures other than coherence and wPLI^2, and the graph metrics.
