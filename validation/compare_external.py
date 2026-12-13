@@ -116,7 +116,7 @@ def single_channel_checks(data, results, notes):
         # ── round 2 (13 Dec 2026): more measures; rules fixed in thresholds.json version 2 ──
         from eeg_studio.core.measures_entropy import approximate_entropy
         jobs += [
-            ("zero_crossing_rate (EEG Studio divides by N, antropy by N-1)", M.zero_crossing_rate,
+            ("zero_crossing_rate (normalised; both give the same value)", M.zero_crossing_rate,
              "antropy", lambda x: ant.num_zerocross(x, normalize=True), "close"),
             ("lempel_ziv_complexity (median split, normalised)", M.lempel_ziv_complexity,
              "antropy", lambda x: ant.lziv_complexity("".join(str(int(b)) for b in (x > np.median(x))), normalize=True), "close"),
