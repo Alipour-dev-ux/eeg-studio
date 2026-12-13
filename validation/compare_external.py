@@ -54,7 +54,7 @@ def load_epochs(folder):
     arrs = []
     for p in sorted(Path(folder).glob("*-epo.fif")):
         ep = mne.read_epochs(p, preload=True, verbose="ERROR")
-        arrs.append(ep.get_data())
+        arrs.append(ep.get_data() * 1e6)          # volts -> microvolts
         global FS
         FS = float(ep.info["sfreq"])
     if not arrs:
@@ -87,7 +87,9 @@ def verdict(m, kind):
 
 # ───── single-channel comparisons (per channel-epoch series) ─────
 def per_series(data, fn, max_series=400):
-    flat = data.reshape(-1, data.shape[-1])[:max_series]
+    flat = data.reshape(-1, data.shape[-1])
+    if len(flat) > max_series:                                  # evenly spread over subjects, not just the first ones
+        flat = flat[np.linspace(0, len(flat) - 1, max_series).astype(int)]
     return np.array([fn(x) for x in flat], float)
 
 

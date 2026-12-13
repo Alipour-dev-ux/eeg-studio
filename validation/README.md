@@ -17,3 +17,8 @@ Entropy and fractal measures agreed with antropy 0.2.3 and NeuroKit2 0.3.0 to ro
 MNE-Connectivity 0.9.0 to rounding error. The one failure was coherence: EEG Studio reports magnitude-squared coherence,
 MNE-Connectivity's `coh` is the non-squared magnitude |E[Sxy]|/sqrt(E[Sxx]E[Syy]) (its documentation). The failing row is kept in
 the report on purpose; a second row compares with the matching definition.
+
+## Real recordings (LEMON)
+1. `py -m validation.make_epochs --data <LEMON folder> --out <epochs folder> --n-subjects 20 --condition EC`
+   (EEG Studio's own loading and preprocessing; the first 20 subjects in sorted order; manifest.json records every choice).
+2. `py -m validation.compare_external --epochs-dir <epochs folder> --out validation_results_lemon`
