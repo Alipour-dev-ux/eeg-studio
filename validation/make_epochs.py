@@ -51,6 +51,11 @@ def select_epoch_arrays(units, max_channels=10, max_epochs=30):
     return chans, out, sfreqs.pop()
 
 
+def single_unit_structure(unit):
+    """The structure dict EEG Studio's load_subject expects for one analysis unit (unit['file'] is the recording record)."""
+    return {"file_map": {unit["uid"]: [unit["file"]]}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="dataset folder (any depth; .set/.fdt, .vhdr, .edf, .bdf, .fif)")
@@ -76,8 +81,7 @@ def main():
 
     loaded, files = {}, {}
     for u in units:
-        raw, info = D.load_subject(u["uid"], {"file_map": {u["uid"]: [r for r in structure["file_map"][u["subject"]]
-                                                                     if r["file_path"] == u["file"]]}}, cfg)
+        raw, info = D.load_subject(u["uid"], single_unit_structure(u), cfg)
         if raw is None:
             print("skipped:", u["uid"], info.get("error"))
             continue
@@ -86,9 +90,11 @@ def main():
             print("skipped (no epochs):", u["uid"])
             continue
         loaded[u["uid"]] = (list(raw.ch_names), data, float(raw.info["sfreq"]), epochs)
-        files[u["uid"]] = u["file"]
+        files[u["uid"]] = u["file"]["file_path"]
         print("ok:", u["uid"], data.shape)
 
+    if not loaded:
+        raise SystemExit("no recording could be loaded; see the 'skipped' lines above")
     chans, sel, sfreq = select_epoch_arrays({k: v[:3] for k, v in loaded.items()}, a.max_channels, a.max_epochs)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
