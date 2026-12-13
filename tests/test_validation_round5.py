@@ -201,9 +201,7 @@ def test_aec_orth_detects_shared_envelope_and_ignores_volume_conduction():
     assert abs(aec_orth_matrix(mix, FS, 8.0, 13.0)[0, 1]) < 0.08                            # orthogonalisation removes it
 
 
-@pytest.mark.xfail(strict=True, reason="FINDING (14 Dec 2026): for an EXACT duplicate channel the orthogonalised signal is only rounding error "
-                   "(about 1e-17), and dividing by its standard deviation + 1e-30 turns it into a meaningless correlation (0.44 observed). "
-                   "Realistic data are not exact duplicates; recorded as a limitation, core code not changed.")
+# FINDING (14 Dec 2026): before Update 16 an exact duplicate channel gave 0.44 here (division by rounding error). Fixed in Update 16 (v1.14.0).
 def test_aec_orth_exact_duplicate_channel_gives_zero():
     base = _epochs(30, 1, 1000, 16)
     mix = np.concatenate([base, base, _epochs(30, 1, 1000, 17)], axis=1)

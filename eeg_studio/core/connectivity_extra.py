@@ -76,7 +76,12 @@ def aec_orth_matrix(data, sfreq, fmin, fmax, trim_frac=0.1):
             ph = ze[i].conj() / (np.abs(ze[i]) + 1e-30)
             yo = np.abs(np.imag(ze * ph[None, :]))                # (n_ch, T)
             yc = yo - yo.mean(-1, keepdims=True)
-            r = (envc[i][None, :] * yc).mean(-1) / (sd[i] * (yc.std(-1) + 1e-30))
+            ysd = yc.std(-1)
+            r = (envc[i][None, :] * yc).mean(-1) / (sd[i] * ysd + 1e-30)
+            # Update 16: a channel that is an exact copy of channel i leaves only rounding error after orthogonalisation; dividing by its
+            # tiny SD gave meaningless values (0.44 observed). Treat an orthogonalised signal far below the signal scale as "no coupling".
+            degenerate = (ysd <= 1e-8 * (np.abs(ze).mean(-1) + 1e-30)) | (sd[i] <= 1e-8 * (env[i].mean() + 1e-30))
+            r = np.where(degenerate, 0.0, r)
             acc[i, :] += r
     m = acc / n_ep
     m = (m + m.T) / 2
