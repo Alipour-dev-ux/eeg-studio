@@ -54,6 +54,8 @@
       0.9,
       1.1
     ],
-    "lz_sine_max": 0.3
+    "lz_sine_max": 0.3,
+    "hurst_fgn_mean_abs_tol": 0.1,
+    "_hurst_fgn_note": "Added after the first LEMON round-2 report (13 Dec 2026): the Hurst comparison with NeuroKit2 failed, so a series with known H was added. 0.10 is about two standard deviations of one 500-sample estimate; chosen after a diagnostic run of EEG Studio's own estimator, not before."
   }
 }

@@ -205,6 +205,26 @@ def connectivity_checks(data, results, notes, band=(8.0, 13.0)):
                                 max_abs_rel_diff=np.nan, error=traceback.format_exc(limit=2).replace("\n", " | ")))
 
 
+def hurst_diagnostic(notes, n=500, reps=40, hs=(0.3, 0.5, 0.7, 0.9)):
+    """Series with KNOWN Hurst exponent (exact fractional Gaussian noise): which estimator tracks the truth?"""
+    rows = []
+    try:
+        import neurokit2 as nk
+    except ImportError:
+        nk = None
+    for h in hs:
+        ours = [M.hurst_exponent(S.fgn(n, h, seed=1000 * int(h * 10) + i)) for i in range(reps)]
+        row = {"true_H": h, "EEG_Studio_mean": float(np.mean(ours)), "EEG_Studio_sd": float(np.std(ours))}
+        if nk is not None:
+            try:
+                theirs = [nk.fractal_hurst(S.fgn(n, h, seed=1000 * int(h * 10) + i))[0] for i in range(reps)]
+                row.update({"NeuroKit2_mean": float(np.mean(theirs)), "NeuroKit2_sd": float(np.std(theirs))})
+            except Exception:
+                notes.append("hurst diagnostic (NeuroKit2) failed: " + traceback.format_exc(limit=1).replace("\n", " | "))
+        rows.append(row)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs-dir", help="folder of *-epo.fif files (real data); default: synthetic epochs")
@@ -230,6 +250,12 @@ def main():
         lines += ["", "## Errors (send these back)", ""] + [f"- {r['measure']} / {r['tool']}: {r['error']}" for r in errs]
     if notes:
         lines += ["", "## Skipped"] + [f"- {n}" for n in notes]
+    hd = hurst_diagnostic(notes)
+    lines += ["", f"## Hurst exponent on series with known H (fractional Gaussian noise, n=500, 40 series each)", "",
+              "| true H | EEG Studio mean (sd) | NeuroKit2 mean (sd) |", "|---|---|---|"]
+    for r in hd:
+        nkc = f"{r['NeuroKit2_mean']:.3f} ({r['NeuroKit2_sd']:.3f})" if "NeuroKit2_mean" in r else "n/a"
+        lines.append(f"| {r['true_H']} | {r['EEG_Studio_mean']:.3f} ({r['EEG_Studio_sd']:.3f}) | {nkc} |")
     lines += ["", "A failure is not automatically a bug: explain it (definition, windowing, estimator) before judging."]
     (out / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))

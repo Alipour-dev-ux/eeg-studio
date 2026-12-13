@@ -97,3 +97,9 @@ def test_lempel_ziv_matches_independent_parsing_and_extremes():
     lo, hi = K["lz_random_normalized"]
     assert lo <= M.lempel_ziv_complexity(S.white(4000, seed=24)) <= hi
     assert M.lempel_ziv_complexity(S.sine(4000, FS, 3.0)) < K["lz_sine_max"]
+
+
+@pytest.mark.parametrize("h", [0.3, 0.5, 0.7, 0.9])
+def test_hurst_tracks_known_exponent_of_fractional_gaussian_noise(h):
+    est = np.mean([M.hurst_exponent(S.fgn(8192, h, seed=i)) for i in range(20)])
+    assert est == pytest.approx(h, abs=K["hurst_fgn_mean_abs_tol"])
