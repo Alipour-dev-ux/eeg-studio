@@ -58,10 +58,13 @@ class Spectral(unittest.TestCase):
     def test_specparam_message_when_missing(self):
         try:
             import specparam  # noqa: F401
-            self.skipTest("specparam installed")
+            installed = True
         except Exception:      # noqa: BLE001
-            with self.assertRaisesRegex(RuntimeError, "Optional libraries"):
-                MSP.specparam_fit(noise(1000), FS)
+            installed = False
+        if installed:           # skipTest raises an Exception subclass, so it must not be called inside the try block above
+            self.skipTest("specparam installed")
+        with self.assertRaisesRegex(RuntimeError, "Optional libraries"):
+            MSP.specparam_fit(noise(1000), FS)
 
 
 class Entropies(unittest.TestCase):
