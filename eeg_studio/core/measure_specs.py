@@ -72,7 +72,7 @@ SINGLE_CHANNEL_SPECS: List[MeasureSpec] = [
                 "Mean, variance, RMS, peak-to-peak, skewness, kurtosis. Amplitudes are in volts (MNE units).",
                 ("Mean", "Variance", "RMS", "Peak_to_peak", "Skewness", "Kurtosis"), True),
     MeasureSpec("hjorth_parameters", "Hjorth parameters", G_TIME,
-                "Activity, mobility (Hz) and complexity.",
+                "Activity, mobility (rad/s: 2*pi*f for a sine of f Hz) and complexity.",
                 ("Hjorth_Activity", "Hjorth_Mobility", "Hjorth_Complexity"), True),
     MeasureSpec("zero_crossing_rate", "Zero-crossing rate", G_TIME,
                 "Fraction of samples where the sign changes.",

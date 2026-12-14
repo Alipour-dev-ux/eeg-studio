@@ -1,5 +1,14 @@
 # EEG Studio - Changelog
 
+## 1.14.0 - Update 16 (validation suite, AEC fix)
+Cumulative: contains Updates 2-16. Feature values are not changed, with one exception for a degenerate input (last item).
+
+- **Validation suite (`validation/`, `tests/test_validation_*.py`).** Known-answer tests on synthetic signals, independent re-implementations written from the published definitions, and comparison with antropy, NeuroKit2 and MNE-Connectivity on synthetic and real epochs. Agreement rules were fixed in `validation/thresholds.json` before the comparisons were run; later additions are labelled. Results and known differences are in `validation/README.md`.
+- **Known limitations recorded by the validation (algorithms unchanged, as in the original pipeline):** coherence is the magnitude-squared form (MNE-Connectivity's `coh` is the non-squared magnitude); the Hurst exponent from 2-s epochs is noisy and biased; the correlation dimension of a smooth sine wave is underestimated and is NaN for white noise.
+- **Documentation fix: Hjorth mobility.** With a sampling rate given, mobility is in rad/s (2*pi*f for a sine of f Hz), not Hz as the docstring said. Values are unchanged; the text now states the unit.
+- **Connectivity: AEC with orthogonalisation.** A channel that is an exact copy of another left only rounding error after orthogonalisation, and dividing by its tiny SD gave a meaningless value (0.44). Such a pair now gives 0. Real recordings are not affected.
+- Tests: 209 (206 passed and 2 skipped on Windows with Python 3.15, 1 known problem recorded as expected failure).
+
 ## 1.13.0 - Update 15 (ICA, PCA of features, stability review)
 Cumulative: contains Updates 2-15.
 

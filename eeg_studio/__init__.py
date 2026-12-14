@@ -3,7 +3,7 @@ import json as _json
 from pathlib import Path as _P
 
 
-def _suite_version(default="1.13.0"):
+def _suite_version(default="1.14.0"):
     for up in range(1, 5):
         try:
             p = _P(__file__).resolve().parents[up] / "version.json"

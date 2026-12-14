@@ -617,7 +617,10 @@ def hjorth_parameters(x, fs=None):
     """Hjorth Activity, Mobility, Complexity.
 
     When fs is provided, finite differences are scaled to derivatives per
-    second, so mobility is reported in Hz and is comparable at a common rate.
+    second, so mobility is comparable between recordings with different
+    sampling rates. Its unit is then rad/s (angular frequency: a 10 Hz sine
+    gives 2*pi*10 = 62.8; divide by 2*pi for Hz). Without fs it is per sample.
+    Activity and complexity are not affected.
     """
     x = np.asarray(x, dtype=float).ravel()
     keys = ['Hjorth_Activity', 'Hjorth_Mobility', 'Hjorth_Complexity']
