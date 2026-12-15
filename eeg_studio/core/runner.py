@@ -297,7 +297,8 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
             json.dump(meta, fh, indent=2, default=str)
         R.commit_part(out_dir, sid, tmp)
         progress(1.0, "done")
-        return {"subject": sid, "status": "ok", "seconds": meta["seconds"], "message": ""}
+        return {"subject": sid, "status": "ok", "seconds": meta["seconds"], "message": "",
+                "applied": info.get("applied") or []}
 
     except Cancelled:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -446,6 +447,7 @@ class PipelineRunner:
             raise RuntimeError("Nothing to process: no recording matches the selected subjects and condition. "
                                + "; ".join(f"{p['subject']}: {p['message']}" for p in problems[:5]))
         cfg.save(os.path.join(out_dir, "config_used.json"))
+        self._units = units
         for u in units:
             if u["warning"]:
                 self._say("WARNING", u["warning"], u["uid"])
@@ -580,7 +582,15 @@ class PipelineRunner:
                 versions[mod] = __import__(mod).__version__
             except Exception:  # noqa: BLE001
                 versions[mod] = None
-        report = {"started": started.isoformat(timespec="seconds"),
+        manifest = None
+        try:
+            from . import manifest as _mf
+            from .. import __version__ as _ver
+            manifest = _mf.build(self.cfg, _ver, getattr(self, "_units", []), summary["subjects"],
+                                 (_dt.datetime.now() - started).total_seconds(), self.cfg.fingerprint())
+        except Exception as e:  # noqa: BLE001
+            manifest = {"error": f"could not build the manifest: {e}"}
+        report = {"manifest": manifest, "started": started.isoformat(timespec="seconds"),
                   "finished": _dt.datetime.now().isoformat(timespec="seconds"),
                   "versions": versions, "config": self.cfg.to_dict(),
                   "fingerprint": self.cfg.fingerprint(),

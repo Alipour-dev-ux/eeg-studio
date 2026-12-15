@@ -80,7 +80,7 @@ GRAPH_SOURCES = {
 # Fields added by later updates: while they still have their default value they are left out of the fingerprint, so results
 # computed by an earlier version stay valid for 'resume'.
 _NEW_FIELD_DEFAULTS = {"csd": False, "ica": False, "ica_variance": 0.99, "ica_frontal_ratio": 2.5, "ica_kurtosis": 5.0,
-                       "ica_max_remove": 2}
+                       "ica_max_remove": 2, "asr": False, "asr_cutoff": 20.0, "asr_max_removed": 0.66}
 CSD_VERSION = 2          # 2 = CSD also reaches the MNE connectivity measures (Update 12); CSD results of version 1 are recomputed on resume
 _NON_RESULT_FIELDS = {"output_dir", "n_workers", "resume", "subjects", "max_subjects",
                       "save_epoch_level", "save_matrices", "conditions", "files", "channel_check_signal"}
@@ -132,6 +132,9 @@ class PipelineConfig:
     ica_frontal_ratio: float = 2.5            # eye component: frontal weights this many times the average weight ...
     ica_kurtosis: float = 5.0                 # ... and a spiky time course (excess kurtosis at least this)
     ica_max_remove: int = 2                   # never remove more components than this
+    asr: bool = False                         # 1.14.0: repair short high-amplitude bursts (Artifact Subspace Reconstruction) before ICA; off = unchanged
+    asr_cutoff: float = 20.0                  # standard deviations above the clean reference (clean_rawdata default 20; smaller = stronger)
+    asr_max_removed: float = 0.66             # at most this share of the components of a window may be rebuilt
     graph_threshold_pct: float = 80.0         # keep edges at/above this percentile; 0 = no thresholding (full weighted graph)
 
     # ── execution / output ──────────────────────────────────────────
@@ -175,11 +178,17 @@ class PipelineConfig:
         d["_preproc_order"] = PREPROC_ORDER_VERSION      # a different step order gives different data
         if self.csd:
             d["_csd_version"] = CSD_VERSION
+        if self.asr:
+            from .asr import ASR_VERSION
+            d["_asr_version"] = ASR_VERSION
         if self.ica:
             from .ica import ICA_VERSION
             d["_ica_version"] = ICA_VERSION
         else:                                            # the ICA settings mean nothing while ICA is off
             for k in [k for k in d if k.startswith("ica")]:
+                d.pop(k)
+        if not self.asr:
+            for k in [k for k in d if k.startswith("asr")]:
                 d.pop(k)
         blob = json.dumps(d, sort_keys=True, default=str)
         return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:16]
@@ -201,6 +210,14 @@ class PipelineConfig:
         if self.lowpass_hz >= self.target_sfreq / 2 and \
                 self.preprocessing_mode.get("resample") != "skip":
             errs.append("High-cut must be below the Nyquist frequency of the target sampling rate.")
+        if self.asr:
+            if self.preprocessing_mode.get("bandpass") != "skip" and self.highpass_hz < 0.5:
+                errs.append("ASR needs data high-passed at 0.5 Hz or more: raise the high-pass (or skip the band-pass step if your "
+                            "files are already filtered that way).")
+            if not 5.0 <= self.asr_cutoff <= 100.0:
+                errs.append("ASR cutoff must be between 5 and 100 standard deviations (the usual range is 10-30).")
+            if not 0.1 <= self.asr_max_removed <= 0.9:
+                errs.append("ASR: the share of components that may be rebuilt must be between 0.1 and 0.9.")
         if self.ica:
             if self.preprocessing_mode.get("bandpass") != "skip" and self.highpass_hz < 1.0:
                 errs.append("ICA needs data high-passed at 1 Hz or more: raise the high-pass to 1 Hz (or skip the band-pass step "

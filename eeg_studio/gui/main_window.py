@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
                                QVBoxLayout, QWidget)
 
 from .. import __version__, perf
+from .. import citation, presets
 from ..core.config import PipelineConfig
 from .pages.dataset_page import DatasetPage
 from .pages.measures_page import MeasuresPage
@@ -218,6 +219,13 @@ class MainWindow(QMainWindow):
             a.triggered.connect(slot)
             f.addAction(a)
         f.addSeparator()
+        pm = f.addMenu("Dataset presets")
+        pm.setToolTip("Ready-made preprocessing settings for public datasets. The dataset folder, output folder and measures are kept.")
+        for nm in presets.names():
+            a = QAction(nm, self)
+            a.triggered.connect(lambda _c=False, n=nm: self.apply_preset(n))
+            pm.addAction(a)
+        f.addSeparator()
         q = QAction("Exit", self)
         q.setShortcut("Ctrl+Q")
         q.triggered.connect(self.close)
@@ -235,7 +243,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _c=False, d=delta: self.change_font(d))
             v.addAction(a)
         h = mb.addMenu("&Help")
-        for text, slot in (("Check environment", self.show_environment), ("About", self.show_about)):
+        for text, slot in (("Check environment", self.show_environment), ("How to cite", self.show_cite), ("About", self.show_about)):
             a = QAction(text, self)
             a.triggered.connect(slot)
             h.addAction(a)
@@ -436,11 +444,33 @@ class MainWindow(QMainWindow):
             lines += ["", "Fix:  " + pip_hint(bad)]
         QMessageBox.information(self, "Environment", "\n".join(lines))
 
+    def apply_preset(self, name: str) -> None:
+        cfg = self.collect_config()
+        notes = presets.apply(cfg, name)
+        self.apply_config(cfg)
+        QMessageBox.information(self, "Dataset preset applied: " + name,
+                                "Preprocessing settings were changed. Dataset folder, output folder and measures were kept.\n\n"
+                                + "\n\n".join("- " + n for n in notes))
+
+    def show_cite(self) -> None:
+        text = citation.full_text(__version__)
+        box = QMessageBox(self)
+        box.setWindowTitle("How to cite EEG Studio")
+        box.setText("If you use EEG Studio, please cite it. The text below can be copied.")
+        box.setDetailedText(text)
+        box.setInformativeText(text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>"))
+        copy = box.addButton("Copy citation", QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is copy:
+            QApplication.clipboard().setText(text)
+
     def show_about(self) -> None:
         QMessageBox.about(self, "About EEG Studio",
                           f"<b>EEG Studio {__version__}</b><br>Graphical front end for the Universal EEG Analysis "
                           "Pipeline (EEG_pipline_finale_fixed).<br><br>Fractal, nonlinear, entropy, time- and "
                           "frequency-domain features, connectivity (PLI, wPLI, ImCoh, PLV) and graph metrics."
+                          f"<br><br>Author: Mohammad T. Alipour. To cite this software see Help \u2192 How to cite."
                           f"<br><br><small>Startup timing:<br>{perf.report().replace(chr(10), '<br>')}</small>")
 
     # ── close ──────────────────────────────────────────────────────

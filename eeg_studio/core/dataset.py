@@ -520,7 +520,11 @@ def smart_preprocess(raw, cfg: PipelineConfig):
     else:
         skipped.append("Re-reference (custom reference already set)")
 
-    # Step 7 (opt-in, Update 15): remove eye components with ICA, after the data are filtered, interpolated and re-referenced
+    # Step 7 (opt-in, 1.14.0): repair short high-amplitude bursts with ASR, before ICA
+    if getattr(cfg, "asr", False):
+        _apply_asr(raw, cfg, applied, skipped)
+
+    # Step 8 (opt-in, Update 15): remove eye components with ICA, after the data are filtered, interpolated and re-referenced
     if getattr(cfg, "ica", False):
         _apply_ica(raw, cfg, applied, skipped)
 
@@ -529,6 +533,33 @@ def smart_preprocess(raw, cfg: PipelineConfig):
     for s in skipped:
         log.info("  skipped: %s", s)
     return raw, applied, skipped, report
+
+
+def _apply_asr(raw, cfg, applied: List[str], skipped: List[str]) -> None:
+    from . import asr as _asr
+    try:
+        import mne
+        picks = mne.pick_types(raw.info, eeg=True, exclude=[])
+        X = raw.get_data(picks=picks)
+        Xr, rep = _asr.clean_bursts(X, float(raw.info["sfreq"]), cutoff=cfg.asr_cutoff, max_removed=cfg.asr_max_removed)
+    except Exception as e:  # noqa: BLE001
+        log.warning("ASR failed: %s", e)
+        skipped.append(f"ASR (failed: {e})")
+        return
+    if rep["skipped"]:
+        skipped.append(f"ASR ({rep['skipped']})")
+        return
+    if rep["windows_modified"] == 0:
+        applied.append(f"ASR ran: no burst found in {rep['windows']} windows, data unchanged")
+        return
+    try:
+        raw.apply_function(lambda _d: Xr, picks=picks, channel_wise=False, verbose=False)
+    except Exception:  # noqa: BLE001
+        raw._data[picks, :] = Xr
+    frac = rep["windows_modified"] / max(rep["windows"], 1)
+    note = " (more than 30 % of the windows: the data may be very noisy or the cutoff too low)" if frac > 0.3 else ""
+    applied.append(f"ASR repaired {rep['windows_modified']} of {rep['windows']} windows ({100 * frac:.1f} %, "
+                   f"{100 * rep['variance_removed_frac']:.1f} % of the variance){note}")
 
 
 def _apply_ica(raw, cfg, applied: List[str], skipped: List[str]) -> None:

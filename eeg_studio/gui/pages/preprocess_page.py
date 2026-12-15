@@ -85,7 +85,32 @@ class PreprocessPage(BasePage):
         s.body.addLayout(grid)
         root.addWidget(s)
 
-        ic = Card("Eye-artefact removal with ICA (optional, step 7)",
+        ac = Card("Burst repair with ASR (optional, step 7)",
+                  "Off by default. Repairs short, very large artefacts (movement, electrode pops, muscle bursts) by rebuilding "
+                  "only the affected signal components; clean stretches are left untouched. Runs before ICA.")
+        self.asr = QCheckBox("Repair bursts with ASR (Artifact Subspace Reconstruction)")
+        self.asr.setToolTip("Learns what clean data looks like from the cleanest parts of each recording, then rebuilds any short window "
+                            "that goes far beyond it. Needs at least 8 channels, 30 s of clean data and a high-pass of 0.5 Hz or more. "
+                            "Skipped (data unchanged, reason in the log) when these are not met. Do not use on files already cleaned "
+                            "with ASR or ICA, such as the LEMON preprocessed set.")
+        self.asr_cut = dspin(5.0, 100.0, 20.0, 1.0, 1, " SD")
+        self.asr_max = dspin(0.1, 0.9, 0.66, 0.05, 2, "")
+        self.asr_cut.setToolTip("How far above the clean reference a window must go before it is repaired. 20 is the clean_rawdata default; "
+                                "10 is strong (may touch real EEG), 30 is gentle. Check the share of repaired windows in the log.")
+        self.asr_max.setToolTip("At most this share of the components of a window may be rebuilt (0.66 = two thirds).")
+        ag = QGridLayout()
+        ag.setHorizontalSpacing(14)
+        ag.setVerticalSpacing(10)
+        ag.addWidget(muted("Cutoff (standard deviations)"), 0, 0)
+        ag.addWidget(self.asr_cut, 0, 1)
+        ag.addWidget(muted("Max share rebuilt per window"), 0, 2)
+        ag.addWidget(self.asr_max, 0, 3)
+        ag.setColumnStretch(4, 1)
+        ac.body.addWidget(self.asr)
+        ac.body.addLayout(ag)
+        root.addWidget(ac)
+
+        ic = Card("Eye-artefact removal with ICA (optional, step 8)",
                   "Off by default. Removes blink components after filtering, interpolation and the average reference. "
                   "It only recognises eye components (frontal and spiky); heartbeat and muscle are not removed.")
         self.ica = QCheckBox("Remove eye (blink) components with ICA")
@@ -133,6 +158,9 @@ class PreprocessPage(BasePage):
         for step, cb in self.combos.items():
             idx = cb.findData(cfg.preprocessing_mode.get(step))
             cb.setCurrentIndex(max(idx, 0))
+        self.asr.setChecked(bool(getattr(cfg, "asr", False)))
+        self.asr_cut.setValue(getattr(cfg, "asr_cutoff", 20.0))
+        self.asr_max.setValue(getattr(cfg, "asr_max_removed", 0.66))
         self.ica.setChecked(bool(getattr(cfg, "ica", False)))
         self.ica_var.setValue(getattr(cfg, "ica_variance", 0.99))
         self.ica_ratio.setValue(getattr(cfg, "ica_frontal_ratio", 2.5))
@@ -145,6 +173,9 @@ class PreprocessPage(BasePage):
         cfg.lowpass_hz = float(self.lp.value())
         cfg.line_noise_threshold = float(self.line_thr.value())
         cfg.preprocessing_mode = {step: cb.currentData() for step, cb in self.combos.items()}
+        cfg.asr = self.asr.isChecked()
+        cfg.asr_cutoff = float(self.asr_cut.value())
+        cfg.asr_max_removed = float(self.asr_max.value())
         cfg.ica = self.ica.isChecked()
         cfg.ica_variance = float(self.ica_var.value())
         cfg.ica_frontal_ratio = float(self.ica_ratio.value())
