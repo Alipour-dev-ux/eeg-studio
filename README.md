@@ -24,7 +24,7 @@ python -m eeg_studio.cli --config my_config.json --data <dataset folder> --out <
 Input formats (through MNE-Python): .set + .fdt, .vhdr/.eeg/.vmrk, .edf, .bdf, .fif, .gdf, .cnt. Folders are scanned recursively; subject and label (for example EC/EO) are detected from the file names.
 
 ## What it does to your data
-See [docs/PREPROCESSING_BOUNDARY.md](docs/PREPROCESSING_BOUNDARY.md). In short: optional notch, band-pass, resampling, bad-channel interpolation and average reference, optional ICA removal of blink-like components (off by default), then epoching; no ASR and no heartbeat or muscle removal, so give it data already cleaned of those.
+See [docs/PREPROCESSING_BOUNDARY.md](docs/PREPROCESSING_BOUNDARY.md). In short: optional notch, band-pass, resampling, bad-channel interpolation and average reference, optional ASR burst repair and optional ICA removal of blink-like components (both off by default), then epoching; no heartbeat or muscle removal, so give it data already cleaned of those.
 
 ## Tests
 ```
