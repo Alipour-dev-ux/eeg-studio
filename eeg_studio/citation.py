@@ -22,7 +22,8 @@ def _find(name: str) -> Optional[Path]:
 
 
 def _cff_value(text: str, key: str) -> str:
-    m = re.search(rf'^{key}:\s*"?([^"\n]+?)"?\s*$', text, re.M)
+    # the key may be indented (an author's orcid sits under "authors:" as "    orcid: ...")
+    m = re.search(rf'^[ \t]*(?:-[ \t]*)?{key}:\s*"?([^"\n]+?)"?\s*$', text, re.M)
     return m.group(1).strip() if m else ""
 
 
