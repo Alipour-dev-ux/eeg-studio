@@ -40,9 +40,8 @@ If you use EEG Studio in your work, please cite it using [CITATION.cff](CITATION
 Author:
 Mohammad T. Alipour 
 (ORCID: https://orcid.org/0009-0006-0437-2655)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25130055.svg)](https://doi.org/10.5281/zenodo.25130055)
-(https://doi.org/10.5281/zenodo.25130056)
-
+[![DOI](https://zenodo.org/badge/github/1493993199.svg)](https://doi.org/10.5281/zenodo.25130055)
+(https://doi.org/10.5281/zenodo.25130055)
 License: MIT. EEG Studio is a research tool and is not a medical device; it must not be used for diagnosis.
 ## Licence
 MIT, see [LICENSE](LICENSE).
