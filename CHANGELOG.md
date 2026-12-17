@@ -1,5 +1,11 @@
 # EEG Studio - Changelog
 
+## Unreleased
+- Fix: the run manifest (`run_report.json`) failed with "stat: path should be string..." on real datasets, because it received the recording as a dictionary from the dataset scan; it now accepts both. Found on the first real LEMON run; regression test added. Results of earlier runs are unaffected (only the report's manifest was missing).
+- Packaging: `pip install .` now works (pyproject.toml with metadata, dependencies and extras `gui`, `optional`, `dev`); console commands `eeg-studio` (window) and `eeg-studio-cli` (batch). No change to any algorithm.
+- Automation: GitHub Actions build the source archive and wheel and install the wheel in a clean environment on Windows and Linux; a published Release gets the wheel and archive attached; dependency-update checks; issue and pull-request templates.
+- Examples: `examples/lemon_reproduce` (configuration writer, benchmark summary, README) for a repeatable run on public LEMON data.
+
 ## 1.14.0 - Update 16 (validation suite, AEC fix)
 Cumulative: contains Updates 2-16. Feature values are not changed, with one exception for a degenerate input (last item).
 

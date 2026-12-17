@@ -1,2 +1,61 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eeg-studio"
+dynamic = ["version"]
+description = "Batch extraction of EEG features (spectral, entropy, fractal, connectivity, graph) with a graphical program and a command-line runner"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mohammad T. Alipour" }]
+keywords = ["EEG", "feature extraction", "connectivity", "neuroscience", "signal processing"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+# Core libraries (no Qt): enough for the command-line runner and for importing the measures.
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "matplotlib",
+    "networkx",
+    "scikit-learn",
+    "statsmodels",
+    "openpyxl",
+    "mne",
+    "mne-connectivity",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6"]
+optional = ["specparam", "shap"]
+dev = ["pytest", "PySide6"]
+
+[project.urls]
+Homepage = "https://github.com/Alipour-dev-ux/eeg-studio"
+Issues = "https://github.com/Alipour-dev-ux/eeg-studio/issues"
+Changelog = "https://github.com/Alipour-dev-ux/eeg-studio/blob/main/CHANGELOG.md"
+Citation = "https://doi.org/10.5281/zenodo.25130055"
+
+[project.scripts]
+eeg-studio-cli = "eeg_studio.cli:main"
+
+[project.gui-scripts]
+eeg-studio = "eeg_studio.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["eeg_studio*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "eeg_studio.__version__" }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

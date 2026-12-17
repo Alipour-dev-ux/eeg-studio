@@ -14,8 +14,16 @@ from typing import Dict, List, Optional
 HEAD_BYTES = 1 << 20
 
 
-def file_record(path: str) -> Dict:
+def _as_path(f) -> str:
+    """A recording is a plain path, or the dictionary the dataset scan produces (key 'file_path')."""
+    if isinstance(f, dict):
+        return str(f.get("file_path") or f.get("path") or f.get("file") or "")
+    return str(f)
+
+
+def file_record(path) -> Dict:
     """Name, size, modification time and a SHA-256 of the first MB (a full hash of hundreds of recordings would take minutes)."""
+    path = _as_path(path)
     rec = {"file": path}
     try:
         st = os.stat(path)
