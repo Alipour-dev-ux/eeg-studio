@@ -1,0 +1,13 @@
+name: Feature or measure request
+description: Suggest a measure, a file format or a workflow
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do, and why?
+    validations: {required: true}
+  - type: textarea
+    id: ref
+    attributes:
+      label: Reference (paper or reference implementation, if it is a measure)

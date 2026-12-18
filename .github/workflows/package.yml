@@ -1,0 +1,39 @@
+name: package
+# Builds the source archive and the wheel and installs the wheel into a clean environment,
+# so that "pip install" is checked on every push, not only by hand.
+on:
+  push:
+  pull_request:
+jobs:
+  build-and-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      EEG_STUDIO_SKIP_ENV_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check dist/*
+      - name: Install the wheel in a fresh environment
+        shell: bash
+        run: |
+          python -m venv /tmp/clean-env
+          if [ -d /tmp/clean-env/Scripts ]; then BIN=/tmp/clean-env/Scripts; else BIN=/tmp/clean-env/bin; fi
+          "$BIN/python" -m pip install dist/*.whl
+          "$BIN/python" -c "import eeg_studio; print('eeg_studio', eeg_studio.__version__)"
+          "$BIN/eeg-studio-cli" --help
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        with:
+          name: dist
+          path: dist/
