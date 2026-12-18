@@ -50,5 +50,13 @@ def test_summarize_benchmark(tmp_path, capsys):
 def test_summarize_benchmark_errors(tmp_path):
     sb = _load("summarize_benchmark")
     assert sb.main([str(tmp_path)]) == 1                       # no report
-    (tmp_path / "run_report.json").write_text(json.dumps({"manifest": {"error": "boom"}}), encoding="utf-8")
-    assert sb.main([str(tmp_path)]) == 1                       # manifest failed
+    rep = {"manifest": {"error": "boom"}, "started": "2026-12-17T10:00:00", "finished": "2026-12-17T10:10:00",
+           "config": {"n_workers": 2}, "fingerprint": "f1", "versions": {"mne": "1.13.2"},
+           "subjects": {"a_EC": {"status": "ok", "seconds": 100.0}, "b_EC": {"status": "ok", "seconds": 300.0},
+                        "c_EC": {"status": "failed", "seconds": 5.0}}}
+    (tmp_path / "run_report.json").write_text(json.dumps(rep), encoding="utf-8")
+    assert sb.main([str(tmp_path)]) == 0                       # falls back to the per-recording times
+    md = (tmp_path / "benchmark.md").read_text(encoding="utf-8")
+    assert "200.0 s" in md and "Reconstructed" in md and "mne 1.13.2" in md and "12.0" in md   # 2 recordings in 600 s
+    (tmp_path / "run_report.json").write_text(json.dumps({"manifest": {"error": "x"}, "subjects": {}}), encoding="utf-8")
+    assert sb.main([str(tmp_path)]) == 1                       # nothing to summarise

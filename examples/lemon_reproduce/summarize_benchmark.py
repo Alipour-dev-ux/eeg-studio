@@ -14,6 +14,33 @@ import sys
 from typing import Dict, List, Tuple
 
 
+def _from_report(rep: Dict) -> Dict:
+    """Rebuild the timing part from the report itself, for runs whose manifest could not be built (the 1.14.0
+    manifest bug). Platform, software version and peak memory were not recorded in that case."""
+    import datetime as dt
+    import statistics
+    subs = rep.get("subjects") or {}
+    sec = [float(r.get("seconds") or 0) for r in subs.values() if r.get("status") == "ok"]
+    if not sec:
+        raise ValueError("the report has neither a manifest nor finished recordings")
+    try:
+        wall = (dt.datetime.fromisoformat(rep["finished"]) - dt.datetime.fromisoformat(rep["started"])).total_seconds()
+    except (KeyError, ValueError):
+        wall = 0.0
+    tm = {"workers": (rep.get("config") or {}).get("n_workers", "n/a"), "recordings_computed": len(sec),
+          "per_recording_mean": round(statistics.fmean(sec), 1), "per_recording_median": round(statistics.median(sec), 1),
+          "per_recording_max": round(max(sec), 1)}
+    if wall > 0:
+        tm["total_seconds"] = round(wall, 1)
+        tm["recordings_per_hour"] = round(len(sec) / wall * 3600, 1)
+    v = rep.get("versions") or {}
+    return {"software": {"name": "EEG Studio", "version": "not recorded in this report"},
+            "platform": {"system": "not recorded", "release": "", "machine": "?", "cpu_count": "?"},
+            "settings_fingerprint": rep.get("fingerprint"), "timing": tm,
+            "libraries": ", ".join(f"{k} {x}" for k, x in v.items()),
+            "reconstructed_from_report": True}
+
+
 def load_manifest(out_dir: str) -> Dict:
     path = os.path.join(out_dir, "run_report.json")
     if not os.path.isfile(path):
@@ -22,7 +49,7 @@ def load_manifest(out_dir: str) -> Dict:
         rep = json.load(fh)
     man = rep.get("manifest")
     if not isinstance(man, dict) or "error" in man:
-        raise ValueError("the report has no usable manifest (" + str((man or {}).get("error", "missing")) + ")")
+        return _from_report(rep)
     return man
 
 
@@ -43,7 +70,9 @@ def rows(man: Dict) -> List[Tuple[str, str]]:
         ("Recordings per hour", g(tm, "recordings_per_hour")),
         ("Peak memory, main process", g(man, "peak_memory_mb_main_process", " MB")),
         ("Settings fingerprint", g(man, "settings_fingerprint")),
-    ]
+    ] + ([("Libraries", man["libraries"])] if man.get("libraries") else []) \
+      + ([("Note", "Reconstructed from the per-recording times in run_report.json (the manifest was not available); platform, version and memory are not recorded.")]
+         if man.get("reconstructed_from_report") else [])
 
 
 def main(argv=None) -> int:
