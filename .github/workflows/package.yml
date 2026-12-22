@@ -32,7 +32,7 @@ jobs:
           "$BIN/python" -m pip install dist/*.whl
           "$BIN/python" -c "import eeg_studio; print('eeg_studio', eeg_studio.__version__)"
           "$BIN/eeg-studio-cli" --help
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         with:
           name: dist
