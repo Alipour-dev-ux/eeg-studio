@@ -8,7 +8,7 @@ from eeg_studio.core import manifest as MF
 from eeg_studio.core import measures as M
 from eeg_studio.core.config import PipelineConfig
 from tests.test_core import FS, synth
-from tests.test_runner import env, _run  # noqa: F401  (fixture + helper)
+from tests.test_runner import HAS_FORK, env, _run  # noqa: F401  (fixture + helpers)
 
 
 def test_hardware_fields():
@@ -72,6 +72,7 @@ def test_run_report_has_timing_and_is_not_bloated(env):
         assert man["peak_memory_mb_workers"]["reported_by"] == 4
 
 
+@pytest.mark.skipif(not HAS_FORK, reason="needs fork to inherit the fake MNE layer; not available on Windows")
 def test_run_report_multi_worker(env):
     cfg = env
     cfg.n_workers = 2
