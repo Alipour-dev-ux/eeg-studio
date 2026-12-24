@@ -26,7 +26,14 @@ SUPPORTED_FORMATS = {
     '.fif':  ('FIF',           'read_raw_fif',         []),
     '.gdf':  ('GDF',           'read_raw_gdf',         []),
     '.cnt':  ('Neuroscan CNT', 'read_raw_cnt',         []),
+    '.mff':  ('EGI MFF',       'read_raw_egi',         []),        # a folder named *.mff, listed as one recording
+    '.egi':  ('EGI simple binary', 'read_raw_egi',     []),
+    '.cdt':  ('Curry',         'read_raw_curry',       []),
+    '.nedf': ('NeuroElectrics', 'read_raw_nedf',       []),
+    '.nxe':  ('eXimia',        'read_raw_eximia',      []),
+    '.lay':  ('Persyst',       'read_raw_persyst',     []),
 }
+DIRECTORY_FORMATS = ('.mff',)                     # recordings that are folders
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -153,7 +160,9 @@ def detect_folder_structure(root_path: str) -> dict:
               'missing_companions': [], 'orphans': [], 'preprocessed_files': 0}
     in_sub_dir = in_root = False
     for dirpath, dirnames, filenames in os.walk(root_path):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        recording_dirs = [d for d in dirnames if os.path.splitext(d)[1].lower() in DIRECTORY_FORMATS]
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.') and d not in recording_dirs)
+        filenames = list(filenames) + recording_dirs            # an .mff folder counts as one recording file
         names = {f.lower() for f in filenames}
         primaries = {os.path.splitext(f)[0].lower() for f in filenames if _supported_ext(f)}
         for fn in sorted(filenames):

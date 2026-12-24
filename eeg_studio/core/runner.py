@@ -173,6 +173,7 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
 
         # ── single-channel measures (epoch x channel) ─────────────
         has_epoch_level = False
+        summary_timings: dict = {}
         feat_cols: List[str] = []
         ch_idx = _select_channel_indices(ch_names, cfg)
         ep_idx = list(range(n_ep_total if cfg.max_epochs <= 0 else min(n_ep_total, cfg.max_epochs)))
@@ -182,6 +183,7 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
             enabled = [k for k in cfg.enabled_single if k in SINGLE_CHANNEL_BY_KEY]
             dispatch = _build_dispatch(sfreq)
             errors: dict = {}
+            measure_times: dict = {}
             rows = []
             total = len(ep_idx) * len(ch_idx)
             log.info("Single-channel: %d measure(s) x %d epoch(s) x %d channel(s)",
@@ -190,11 +192,12 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
             for e in ep_idx:
                 for c in ch_idx:
                     check()
-                    feats = run_single_channel_measures(data[e, c, :], sfreq, enabled, errors, dispatch)
+                    feats = run_single_channel_measures(data[e, c, :], sfreq, enabled, errors, dispatch, measure_times)
                     rows.append({"subject": subject, "condition": condition, "epoch": e, "channel": ch_names[c],
                                  **feats})
                     done += 1
                     progress(0.10 + 0.75 * done / total, "features")
+            summary_timings = {k: [round(v[0], 3), v[1]] for k, v in measure_times.items()}
             for k, (cnt, msg) in errors.items():
                 log.warning("Measure '%s' failed %d time(s); first error: %s", k, cnt, msg)
             df = pd.DataFrame(rows)
@@ -285,7 +288,13 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
             np.savez_compressed(os.path.join(tmp, "matrices.npz"),
                                 channels=np.array(ch_names), **mats)
             has_matrices = True
+        try:
+            from .manifest import peak_memory_mb as _peak
+            peak_mb = _peak()
+        except Exception:  # noqa: BLE001 - never let reporting fail a recording
+            peak_mb = None
         meta = {"subject": subject, "condition": condition, "unit": sid, "status": "ok",
+                "measure_seconds": summary_timings, "peak_memory_mb": peak_mb,
                 "fingerprint": cfg.fingerprint(), "channel_set": channel_set_key(channel_list),
                 "channels": ch_names,
                 "seconds": round(time.time() - t0, 2), "summary": summary,
@@ -298,7 +307,8 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
         R.commit_part(out_dir, sid, tmp)
         progress(1.0, "done")
         return {"subject": sid, "status": "ok", "seconds": meta["seconds"], "message": "",
-                "applied": info.get("applied") or []}
+                "applied": info.get("applied") or [],
+                "measure_seconds": summary_timings, "peak_memory_mb": peak_mb}
 
     except Cancelled:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -595,7 +605,8 @@ class PipelineRunner:
                   "versions": versions, "config": self.cfg.to_dict(),
                   "fingerprint": self.cfg.fingerprint(),
                   "counts": summary["counts"], "outputs": summary["outputs"],
-                  "subjects": summary["subjects"]}
+                  "subjects": {k: {a: b for a, b in v.items() if a != "measure_seconds"}
+                               for k, v in summary["subjects"].items()}}
         try:
             with open(os.path.join(out_dir, "run_report.json"), "w", encoding="utf-8") as fh:
                 json.dump(report, fh, indent=2, default=str)

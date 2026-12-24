@@ -44,6 +44,13 @@ def _install_excepthook(app_dir: str) -> None:
 
 
 def run() -> int:
+    try:
+        import PySide6  # noqa: F401
+    except ImportError:
+        print("The graphical program needs PySide6. Install it with:  python -m pip install \"eeg-studio[gui]\"\n"
+              "(from a source folder:  python -m pip install \".[gui]\").\n"
+              "For batch runs without a window use the command-line runner:  eeg-studio-cli --help", file=sys.stderr)
+        return 2
     _set_app_id()
     from PySide6.QtCore import QStandardPaths, Qt
     from PySide6.QtGui import QColor, QIcon, QPixmap

@@ -75,6 +75,15 @@ def bibtex(d: Dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def terms_text() -> str:
+    """Terms of use (TERMS.txt of the package); empty when the file is not found."""
+    p = _find("TERMS.txt")
+    try:
+        return p.read_text(encoding="utf-8-sig").strip() if p else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def full_text(version: str) -> str:
     d = info(version)
     missing = [k.upper() for k in ("doi", "orcid") if not d[k]]

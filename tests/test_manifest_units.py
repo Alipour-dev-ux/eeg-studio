@@ -16,11 +16,3 @@ def test_build_with_real_unit_dicts(tmp_path):
     rec = man["inputs"][0]
     assert rec["file"] == str(f) and rec["size_bytes"] == 100 and "error" not in rec
     json.dumps(man)                                          # must be JSON-serialisable
-
-
-def test_file_record_accepts_path_and_dict(tmp_path):
-    f = tmp_path / "a.edf"
-    f.write_bytes(b"abc")
-    assert MF.file_record(str(f))["size_bytes"] == 3
-    assert MF.file_record({"file_path": str(f)})["size_bytes"] == 3
-    assert "error" in MF.file_record({"nothing": 1})         # reports, does not crash

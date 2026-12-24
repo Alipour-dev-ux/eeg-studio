@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLa
 
 from ...core.config import (GRAPH_SOURCES, PLV_ACROSS_EPOCHS,
                             PLV_MODES, PLV_WITHIN_EPOCH)
-from ...core.measure_specs import DEFAULT_SINGLE_CHANNEL, SINGLE_CHANNEL_SPECS, SINGLE_GROUPS
+from ...core.measure_specs import SINGLE_CHANNEL_SPECS, SINGLE_GROUPS
+from ...core.presets import CUSTOM_PRESET, PRESETS
 from ..widgets import BasePage, Card, dspin, hint, hint_line, muted, page_title, row, scrollable
 
 CONN_ITEMS = [
@@ -68,13 +69,6 @@ BANDS = [("Delta  (0.5–4 Hz)", 0.5, 4.0), ("Theta  (4–8 Hz)", 4.0, 8.0), ("A
          ("Beta  (13–30 Hz)", 13.0, 30.0), ("Gamma  (30–45 Hz)", 30.0, 45.0)]
 CUSTOM_BAND = "Custom"
 
-PRESETS = {
-    "Standard (same as the script)": list(DEFAULT_SINGLE_CHANNEL),
-    "Quick (skip the slow measures)": [m.key for m in SINGLE_CHANNEL_SPECS if m.default and not m.slow],
-    "Everything (single-channel tab)": [m.key for m in SINGLE_CHANNEL_SPECS],
-    "None": [],
-}
-CUSTOM_PRESET = "Custom selection"
 
 
 def _bulk_buttons(on_all, on_none, all_text="Select all", none_text="Clear"):
@@ -102,8 +96,9 @@ def _set_boxes(boxes, on: bool) -> None:
 
 class MeasuresPage(BasePage):
     TIPS = {
-        "preset": 'Quick selections of measures (a preset only ticks boxes; you can still change them).',
-        "search": 'Filter the measure list by name, description or output column.',
+        "preset": 'Quick selections that cover all three tabs (single-channel, connectivity, graph). A preset only ticks boxes; you can still change them, and the box then reads "Custom selection".',
+        "search": 'Filter the measures on all three tabs (single-channel, connectivity, graph) by name, description or '
+                  'output column. "Select all shown" and "Clear shown" act on what the filter leaves visible, on every tab.',
         "band": 'Frequency band used by every connectivity method.',
         "fmin": 'Lower edge of the connectivity band in Hz.',
         "fmax": 'Upper edge of the connectivity band in Hz.',
@@ -115,8 +110,10 @@ class MeasuresPage(BasePage):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.single_boxes: dict[str, QCheckBox] = {}
-        self._rows: dict[str, tuple[QWidget, str]] = {}     # key -> (row widget, search text)
-        self._group_boxes: list[tuple[QGroupBox, list[str]]] = []
+        # Filter registry (all tabs): (tab, key) -> (widget to hide, search text, check box)
+        self._rows: dict[tuple[str, str], tuple[QWidget, str, QCheckBox]] = {}
+        self._group_boxes: list[tuple[str, QGroupBox, list[str]]] = []      # (tab, box, keys)
+        self.tab_titles = {"single": "Single-channel", "conn": "Connectivity", "graph": "Graph"}
         self.conn_boxes: dict[str, QCheckBox] = {}
         self.graph_boxes: dict[str, QCheckBox] = {}
 
@@ -126,10 +123,27 @@ class MeasuresPage(BasePage):
         root.addWidget(page_title("Measures",
                                   "Every measure is independent. Hover a name for details; “slow” measures "
                                   "dominate the run time."))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search measures on all tabs…")
+        self.search.setClearButtonEnabled(True)
+        self.search.setToolTip(self.TIPS["search"])
+        self.search.setMinimumWidth(320)
+        self.preset = QComboBox()
+        self.preset.addItems(list(PRESETS) + [CUSTOM_PRESET])
+        self.preset.setMinimumWidth(300)
+        self.preset.setToolTip(self.TIPS["preset"])
+        root.addLayout(row(muted("Preset"), self.preset, None))
+        self.btn_on, self.btn_off = QPushButton("Select all shown"), QPushButton("Clear shown")
+        root.addLayout(row(muted("Search"), self.search, self.btn_on, self.btn_off))
+        self.search_info = muted("")
+        root.addWidget(self.search_info)
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._build_single(), "Single-channel")
-        self.tabs.addTab(self._build_connectivity(), "Connectivity")
-        self.tabs.addTab(self._build_graph(), "Graph")
+        self.tabs.addTab(self._build_single(), self.tab_titles["single"])
+        self.tabs.addTab(self._build_connectivity(), self.tab_titles["conn"])
+        self.tabs.addTab(self._build_graph(), self.tab_titles["graph"])
+        self.search.textChanged.connect(self._filter)
+        self.btn_on.clicked.connect(lambda: self._set_shown(True))
+        self.btn_off.clicked.connect(lambda: self._set_shown(False))
         self.btn_all_everything = QPushButton("Select all measures (all tabs)")
         self.btn_none_everything = QPushButton("Clear all measures (all tabs)")
         self.btn_all_everything.setToolTip("Tick every single-channel measure, every connectivity method and every "
@@ -141,8 +155,10 @@ class MeasuresPage(BasePage):
         root.addWidget(self.tabs, 1)
         self.summary = muted("")
         root.addWidget(self.summary)
+        self.preset.currentTextChanged.connect(self._apply_preset)
         for cb in list(self.single_boxes.values()) + list(self.conn_boxes.values()) + list(self.graph_boxes.values()):
             cb.toggled.connect(self._refresh_summary)
+            cb.toggled.connect(self._mark_custom)
         self._refresh_summary()
 
     # ── single-channel tab ────────────────────────────────────────
@@ -151,15 +167,6 @@ class MeasuresPage(BasePage):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(10)
-
-        self.preset = QComboBox()
-        self.preset.addItems(list(PRESETS) + [CUSTOM_PRESET])
-        self.preset.setMinimumWidth(260)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Search measures…")
-        self.search.setClearButtonEnabled(True)
-        btn_on, btn_off = QPushButton("Select all shown"), QPushButton("Clear shown")
-        lay.addLayout(row(muted("Preset"), self.preset, self.search, btn_on, btn_off))
 
         body = QWidget()
         bl = QVBoxLayout(body)
@@ -194,56 +201,65 @@ class MeasuresPage(BasePage):
                 rl.addLayout(top)
                 gl.addWidget(rw)
                 self.single_boxes[spec.key] = cb
-                self._rows[spec.key] = (rw, f"{spec.label} {spec.description} {' '.join(spec.outputs)}".lower())
+                self._rows[("single", spec.key)] = (rw, f"{spec.label} {spec.key} {spec.description} "
+                                                          f"{' '.join(spec.outputs)}".lower(), cb)
                 keys.append(spec.key)
-            self._group_boxes.append((box, keys))
+            self._group_boxes.append(("single", box, keys))
             bl.addWidget(box)
         bl.addStretch(1)
         lay.addWidget(scrollable(body), 1)
 
-        self.preset.currentTextChanged.connect(self._apply_preset)
-        self.search.textChanged.connect(self._filter)
-        btn_on.clicked.connect(lambda: self._set_shown(True))
-        btn_off.clicked.connect(lambda: self._set_shown(False))
-        for cb in self.single_boxes.values():
-            cb.toggled.connect(self._mark_custom)
         return w
 
+    def _all_boxes(self):
+        return {"single": self.single_boxes, "conn": self.conn_boxes, "graph": self.graph_boxes}
+
     def _apply_preset(self, name: str) -> None:
+        """Tick exactly the measures of the preset on all three tabs."""
         if name not in PRESETS:
             return
-        keys = set(PRESETS[name])
-        for k, cb in self.single_boxes.items():
-            cb.blockSignals(True)
-            cb.setChecked(k in keys)
-            cb.blockSignals(False)
+        for tab, boxes in self._all_boxes().items():
+            keys = set(PRESETS[name][tab])
+            for k, cb in boxes.items():
+                cb.blockSignals(True)
+                cb.setChecked(k in keys)
+                cb.blockSignals(False)
         self._refresh_summary()
 
-    def _mark_custom(self) -> None:
-        current = {k for k, cb in self.single_boxes.items() if cb.isChecked()}
-        for name, keys in PRESETS.items():
-            if current == set(keys):
-                if self.preset.currentText() != name:
-                    self.preset.blockSignals(True)
-                    self.preset.setCurrentText(name)
-                    self.preset.blockSignals(False)
-                return
-        if self.preset.currentText() != CUSTOM_PRESET:
+    def _mark_custom(self, *_a) -> None:
+        """Show the preset that matches the current ticks on every tab, or 'Custom selection'."""
+        current = {t: {k for k, cb in boxes.items() if cb.isChecked()} for t, boxes in self._all_boxes().items()}
+        target = CUSTOM_PRESET
+        for name, sel in PRESETS.items():
+            if all(current[t] == set(sel[t]) for t in current):
+                target = name
+                break
+        if self.preset.currentText() != target:
             self.preset.blockSignals(True)
-            self.preset.setCurrentText(CUSTOM_PRESET)
+            self.preset.setCurrentText(target)
             self.preset.blockSignals(False)
 
-    def _filter(self, text: str) -> None:
-        q = text.strip().lower()
-        for rw, hay in self._rows.values():
-            rw.setVisible(not q or q in hay)
-        for box, keys in self._group_boxes:
-            box.setVisible(not q or any(q in self._rows[k][1] for k in keys))
+    def _filter(self, text: str = "") -> None:
+        """Filter every tab: hide the rows that do not match and the categories that end up empty."""
+        q = self.search.text().strip().lower()
+        counts = {t: 0 for t in self.tab_titles}
+        for (tab, _k), (rw, hay, _cb) in self._rows.items():
+            hit = not q or q in hay
+            rw.setVisible(hit)
+            counts[tab] += hit
+        for tab, box, keys in self._group_boxes:
+            box.setVisible(not q or any(q in self._rows[(tab, k)][1] for k in keys))
+        for i, tab in enumerate(self.tab_titles):
+            self.tabs.setTabText(i, self.tab_titles[tab] + (f" ({counts[tab]})" if q else ""))
+        self.search_info.setText("" if not q else
+                                 f"{sum(counts.values())} match(es): " + ", ".join(
+                                     f"{self.tab_titles[t]} {n}" for t, n in counts.items()))
 
     def _set_shown(self, on: bool) -> None:
+        """Tick / untick what the filter shows, on every tab (all measures when the filter is empty)."""
         q = self.search.text().strip().lower()
-        for key, cb in self.single_boxes.items():
-            if not q or q in self._rows[key][1]:
+        for (_tab, _k), (_rw, hay, cb) in self._rows.items():
+            if not q or q in hay:
                 cb.setChecked(on)
 
     # ── connectivity tab ──────────────────────────────────────────
@@ -253,7 +269,7 @@ class MeasuresPage(BasePage):
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(12)
 
-        lay.addWidget(self._grouped_items(CONN_ITEMS, CONN_GROUPS, self.conn_boxes, "Select all methods", "Clear methods"))
+        lay.addWidget(self._grouped_items(CONN_ITEMS, CONN_GROUPS, self.conn_boxes, "Select all methods", "Clear methods", "conn"))
 
         b = Card("Frequency band", "Used by all connectivity methods and by the PLV band-pass.")
         self.band = QComboBox()
@@ -289,7 +305,7 @@ class MeasuresPage(BasePage):
         self.fmax.valueChanged.connect(self._on_band_edit)
         return scrollable(inner)
 
-    def _grouped_items(self, items, groups, boxes, all_text, none_text) -> QWidget:
+    def _grouped_items(self, items, groups, boxes, all_text, none_text, tab: str = "") -> QWidget:
         """Check boxes arranged by category; each category and the whole tab get select-all / clear buttons."""
         host = QWidget()
         hl = QVBoxLayout(host)
@@ -300,6 +316,8 @@ class MeasuresPage(BasePage):
             cb = QCheckBox(label)
             cb.setToolTip(desc)
             boxes[k] = cb
+            if tab:
+                self._rows[(tab, k)] = (cb, f"{label} {k} {desc}".lower(), cb)
         placed = set()
         top, _a, _n = _bulk_buttons(lambda _=False: _set_boxes(boxes.values(), True),
                                     lambda _=False: _set_boxes(boxes.values(), False), all_text, none_text)
@@ -319,6 +337,8 @@ class MeasuresPage(BasePage):
             for k in keys:
                 gl.addWidget(boxes[k])
                 placed.add(k)
+            if tab:
+                self._group_boxes.append((tab, box, keys))
             hl.addWidget(box)
         rest = [k for k in boxes if k not in placed]          # safety net: never hide an item
         if rest:
@@ -326,11 +346,13 @@ class MeasuresPage(BasePage):
             gl = QVBoxLayout(box)
             for k in rest:
                 gl.addWidget(boxes[k])
+            if tab:
+                self._group_boxes.append((tab, box, rest))
             hl.addWidget(box)
         return host
 
     def select_everything(self, on: bool) -> None:
-        """Every measure on every tab (the 'Everything' preset only covers the single-channel tab)."""
+        """Every measure on every tab ."""
         for boxes in (self.single_boxes, self.conn_boxes, self.graph_boxes):
             _set_boxes(boxes.values(), on)
         self._mark_custom()
@@ -378,7 +400,7 @@ class MeasuresPage(BasePage):
         s.body.addWidget(self.graph_warn)
         lay.addWidget(s)
 
-        lay.addWidget(self._grouped_items(GRAPH_ITEMS, GRAPH_GROUPS, self.graph_boxes, "Select all metrics", "Clear metrics"))
+        lay.addWidget(self._grouped_items(GRAPH_ITEMS, GRAPH_GROUPS, self.graph_boxes, "Select all metrics", "Clear metrics", "graph"))
         lay.addStretch(1)
         self.graph_source.currentIndexChanged.connect(self._refresh_summary)
         return scrollable(inner)
@@ -410,11 +432,15 @@ class MeasuresPage(BasePage):
             cb.blockSignals(True)
             cb.setChecked(k in cfg.enabled_single)
             cb.blockSignals(False)
-        self._mark_custom()
         for k, cb in self.conn_boxes.items():
+            cb.blockSignals(True)
             cb.setChecked(k in cfg.enabled_connectivity)
+            cb.blockSignals(False)
         for k, cb in self.graph_boxes.items():
+            cb.blockSignals(True)
             cb.setChecked(k in cfg.enabled_graph)
+            cb.blockSignals(False)
+        self._mark_custom()
         self.fmin.setValue(cfg.conn_fmin)
         self.fmax.setValue(cfg.conn_fmax)
         self._on_band_edit()

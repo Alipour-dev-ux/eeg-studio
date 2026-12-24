@@ -1,61 +1,55 @@
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "eeg-studio"
-dynamic = ["version"]
-description = "Batch extraction of EEG features (spectral, entropy, fractal, connectivity, graph) with a graphical program and a command-line runner"
+version = "1.15.2"
 readme = "README.md"
-requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
-authors = [{ name = "Mohammad T. Alipour" }]
+description = "EEG Studio: feature extraction (single-channel measures, connectivity, graph metrics) for resting-state EEG, with a Qt interface and a headless command line"
+requires-python = ">=3.10"
+license = { text = "MIT" }
 keywords = ["EEG", "feature extraction", "connectivity", "neuroscience", "signal processing"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
-# Core libraries (no Qt): enough for the command-line runner and for importing the measures.
+authors = [{ name = "Mohammad T. Alipour" }]
 dependencies = [
     "numpy",
     "scipy",
     "pandas",
     "matplotlib",
-    "networkx",
     "scikit-learn",
+    "networkx",
     "statsmodels",
-    "openpyxl",
     "mne",
     "mne-connectivity",
 ]
 
 [project.optional-dependencies]
-gui = ["PySide6"]
+gui = ["PySide6-Essentials", "openpyxl"]
 optional = ["specparam", "shap"]
-dev = ["pytest", "PySide6"]
-
-[project.urls]
-Homepage = "https://github.com/Alipour-dev-ux/eeg-studio"
-Issues = "https://github.com/Alipour-dev-ux/eeg-studio/issues"
-Changelog = "https://github.com/Alipour-dev-ux/eeg-studio/blob/main/CHANGELOG.md"
-Citation = "https://doi.org/10.5281/zenodo.25130055"
+test = ["pytest"]
+dev = ["pytest", "PySide6-Essentials"]
 
 [project.scripts]
 eeg-studio-cli = "eeg_studio.cli:main"
 
 [project.gui-scripts]
-eeg-studio = "eeg_studio.__main__:main"
+eeg-studio = "eeg_studio.gui.app:run"
+
+[project.urls]
+Repository = "https://github.com/Alipour-dev-ux/eeg-studio"
+Issues = "https://github.com/Alipour-dev-ux/eeg-studio/issues"
+Changelog = "https://github.com/Alipour-dev-ux/eeg-studio/blob/main/CHANGELOG.md"
+Citation = "https://doi.org/10.5281/zenodo.25130055"
 
 [tool.setuptools.packages.find]
 include = ["eeg_studio*"]
-
-[tool.setuptools.dynamic]
-version = { attr = "eeg_studio.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

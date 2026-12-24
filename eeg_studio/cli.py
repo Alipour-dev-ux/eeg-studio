@@ -20,13 +20,23 @@ def _print_event(ev: dict) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="EEG Studio headless runner")
-    ap.add_argument("--config", required=True, help="JSON file saved from the app (or config_used.json)")
+    ap.add_argument("--config", required=False, help="JSON file saved from the app (or config_used.json)")
     ap.add_argument("--data", help="override dataset folder")
     ap.add_argument("--out", help="override output folder")
     ap.add_argument("--workers", type=int, help="override number of worker processes")
+    ap.add_argument("--check", action="store_true",
+                    help="validate the configuration and the data folder, print a workload estimate and exit "
+                         "(nothing is run or written)")
+    ap.add_argument("--version", action="store_true", help="print the version and exit")
     ap.add_argument("--no-resume", action="store_true", help="recompute every subject")
     args = ap.parse_args(argv)
+    if args.version:
+        from . import __version__
+        print(f"EEG Studio {__version__}")
+        return 0
 
+    if not args.config:
+        ap.error("--config is required")
     cfg = PipelineConfig.load(args.config)
     if args.data:
         cfg.data_path = args.data
@@ -36,6 +46,11 @@ def main(argv=None) -> int:
         cfg.n_workers = args.workers
     if args.no_resume:
         cfg.resume = False
+    if args.check:
+        from .core import precheck
+        res = precheck.check(cfg)
+        print(precheck.format_report(res))
+        return 0 if res["ok"] else 2
     try:
         summary = PipelineRunner(cfg, _print_event).run()
     except (ValueError, RuntimeError, FileNotFoundError) as e:

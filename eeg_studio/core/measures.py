@@ -7,6 +7,7 @@ The algorithm bodies below are copied VERBATIM from EEG_pipline_finale_fixed.py
 from __future__ import annotations
 
 import math
+import time
 from typing import Callable, Dict, Iterable
 
 import numpy as np
@@ -889,12 +890,16 @@ def _build_dispatch(fs: float) -> Dict[str, Callable]:
 
 
 def run_single_channel_measures(sig, fs, enabled: Iterable[str], errors: dict | None = None,
-                                dispatch: Dict[str, Callable] | None = None):
+                                dispatch: Dict[str, Callable] | None = None,
+                                timings: dict | None = None):
     """Run only the enabled single-channel measures (each independent).
 
     A failing measure never aborts the others. If `errors` is given, it is
     filled with {measure_key: (count, first_message)} so the caller can log one
     summary instead of one warning per epoch x channel.
+
+    If `timings` is given, it accumulates {measure_key: [seconds, calls]} (1.15.0); this only
+    measures the wall time of each call and never changes a result.
     """
     feats = {}
     dispatch = dispatch or _build_dispatch(fs)
@@ -905,6 +910,7 @@ def run_single_channel_measures(sig, fs, enabled: Iterable[str], errors: dict | 
                 c, _ = errors.get(name, (0, "unknown measure"))
                 errors[name] = (c + 1, "unknown measure")
             continue
+        t0 = time.perf_counter() if timings is not None else 0.0
         try:
             r = fn(sig)
             feats.update(r if isinstance(r, dict) else {name: r})
@@ -912,4 +918,8 @@ def run_single_channel_measures(sig, fs, enabled: Iterable[str], errors: dict | 
             if errors is not None:
                 c, first = errors.get(name, (0, f"{type(e).__name__}: {e}"))
                 errors[name] = (c + 1, first)
+        if timings is not None:
+            acc = timings.setdefault(name, [0.0, 0])
+            acc[0] += time.perf_counter() - t0
+            acc[1] += 1
     return feats

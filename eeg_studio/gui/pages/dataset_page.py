@@ -64,7 +64,7 @@ class DatasetPage(BasePage):
                                   "Point the app at any folder of recordings. Every EEG file below it (any depth) "
                                   "is listed; subjects and labels (conditions, tasks, sessions…) are read from the "
                                   "file and folder names. A .set and its .fdt count as one recording "
-                                  "(also EDF, BDF, BrainVision, FIF, GDF, CNT)."))
+                                  "(also EDF, BDF, BrainVision, FIF, GDF, CNT, EGI MFF, Curry, NeuroElectrics, eXimia and Persyst)."))
 
         # ── locations ──────────────────────────────────────────────
         c = Card("Locations")

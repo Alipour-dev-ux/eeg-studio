@@ -131,6 +131,12 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.stack, 1)
         self.setCentralWidget(central)
         self.statusBar().showMessage("Ready")
+        info = citation.info(__version__)
+        parts = [f"Developer: {citation.AUTHOR}", f"Version {__version__}"] + ([f"\u00a9 {info['year']}"] if info.get("year") else [])
+        foot = QLabel("   |   ".join(parts))
+        foot.setObjectName("Muted")
+        foot.setContentsMargins(8, 0, 8, 0)
+        self.statusBar().addPermanentWidget(foot)
 
         self._build_menu()
         for i in range(len(PAGE_FACTORIES)):
@@ -231,7 +237,7 @@ class MainWindow(QMainWindow):
         q.triggered.connect(self.close)
         f.addAction(q)
         v = mb.addMenu("&View")
-        t = QAction("Toggle dark / light theme", self)
+        t = QAction("Dark / light theme", self)
         t.setShortcut("Ctrl+T")
         t.triggered.connect(self.toggle_theme)
         v.addAction(t)
@@ -243,8 +249,15 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _c=False, d=delta: self.change_font(d))
             v.addAction(a)
         h = mb.addMenu("&Help")
-        for text, slot in (("Check environment", self.show_environment), ("How to cite", self.show_cite), ("About", self.show_about)):
+        # same entries and order as the Hub, the Data Quality Checker and the Prediction Lab (1.15.1)
+        for text, slot, sc in (("User guide (PDF)", self.open_guide, "F1"), ("How to cite / Terms", self.show_cite, ""), (None, None, ""),
+                               ("System check", self.show_environment, ""), ("About", self.show_about, "")):
+            if text is None:
+                h.addSeparator()
+                continue
             a = QAction(text, self)
+            if sc:
+                a.setShortcut(sc)
             a.triggered.connect(slot)
             h.addAction(a)
 
@@ -452,8 +465,20 @@ class MainWindow(QMainWindow):
                                 "Preprocessing settings were changed. Dataset folder, output folder and measures were kept.\n\n"
                                 + "\n\n".join("- " + n for n in notes))
 
+    def open_guide(self) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        p = citation._find("docs/EEG_Studio_Guide_en.pdf")
+        if p:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+        else:
+            QMessageBox.warning(self, "User guide", "The guide (EEG_Studio_Guide_en.pdf) was not found in the docs folder. Re-apply the latest update package.")
+
     def show_cite(self) -> None:
         text = citation.full_text(__version__)
+        terms = citation.terms_text()
+        if terms:
+            text += "\n\n--- Terms of use ---\n" + terms
         box = QMessageBox(self)
         box.setWindowTitle("How to cite EEG Studio")
         box.setText("If you use EEG Studio, please cite it. The text below can be copied.")

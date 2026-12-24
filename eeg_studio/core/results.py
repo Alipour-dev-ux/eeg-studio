@@ -16,6 +16,7 @@ META = "meta.json"
 FILE_SUMMARY = "subject_summary.csv"
 FILE_CHANNEL = "channel_summary.csv"
 FILE_EPOCH = "epoch_channel_features.csv"
+FILE_DICT = "data_dictionary.csv"            # column, measure, unit, parameter (1.15.0)
 FILE_EDGES = "connectivity_edges.csv"        # long format; only written when matrices were saved
 ID_COLS = ("subject", "condition", "epoch", "channel")
 # Subject ids such as "010002" must stay strings (pandas would drop the leading zeros).
@@ -119,6 +120,11 @@ def merge_results(out_dir: str, cfg: PipelineConfig, units: Optional[List[str]] 
     if epoch_frames:
         files["epoch_channel"] = os.path.join(out_dir, FILE_EPOCH)
         pd.concat(epoch_frames, ignore_index=True).to_csv(files["epoch_channel"], index=False)
+    if summaries:
+        try:
+            _write_dictionary(out_dir, files)
+        except Exception:  # noqa: BLE001 - documentation must never break a run
+            pass
     if edge_parts:
         from . import conn_view
 
@@ -132,6 +138,21 @@ def merge_results(out_dir: str, cfg: PipelineConfig, units: Optional[List[str]] 
         if conn_view.write_edge_csv(os.path.join(out_dir, FILE_EDGES), _rows()):
             files["connectivity_edges"] = os.path.join(out_dir, FILE_EDGES)
     return {"files": files, "n_subjects": len(summaries), "stale": stale}
+
+
+def _write_dictionary(out_dir: str, files: dict) -> None:
+    """data_dictionary.csv: every column of the written tables with its measure, unit and default parameter."""
+    from .measure_meta import dictionary_rows
+    cols: list = []
+    for key in ("subject_summary", "channel_summary", "epoch_channel"):
+        p = files.get(key)
+        if p and os.path.exists(p):
+            for c in pd.read_csv(p, nrows=0).columns:
+                if c not in cols:
+                    cols.append(c)
+    path = os.path.join(out_dir, FILE_DICT)
+    pd.DataFrame(dictionary_rows(cols)).to_csv(path, index=False)
+    files["data_dictionary"] = path
 
 
 def channel_summary_from_epochs(df: pd.DataFrame) -> pd.DataFrame:
