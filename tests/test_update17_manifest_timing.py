@@ -18,6 +18,11 @@ def test_hardware_fields():
     assert hw["cpu_count"] and (hw["ram_gb"] is None or hw["ram_gb"] > 0)
 
 
+def test_peak_memory_is_reported():
+    v = MF.peak_memory_mb()
+    assert v is not None and v > 1            # Windows, Linux and macOS all give a value
+
+
 def test_timings_do_not_change_results_and_count_calls():
     sig = synth(n_epochs=1, n_ch=1, dur=4, seed=1)[0, 0]
     keys = ["petrosian_fd", "hjorth_parameters", "nope"]

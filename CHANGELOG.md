@@ -1,5 +1,9 @@
 # EEG Studio - Changelog
 
+## Unreleased
+
+- Fixed: on Windows the run manifest did not record peak memory (the process handle was passed truncated).
+
 ## 1.15.2 - Update 19 (more file formats, one preset for all measures, user guide by tool)
 Cumulative: contains Updates 2-19. No algorithm and no feature value changed.
 

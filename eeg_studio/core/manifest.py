@@ -60,8 +60,12 @@ def peak_memory_mb() -> Optional[float]:
                         ("PeakPagefileUsage", ctypes.c_size_t)]
         pmc = PMC()
         pmc.cb = ctypes.sizeof(PMC)
-        h = ctypes.windll.kernel32.GetCurrentProcess()
-        if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb):
+        get_process = ctypes.windll.kernel32.GetCurrentProcess
+        get_process.restype = wintypes.HANDLE            # default c_int would truncate the 64-bit handle
+        get_info = ctypes.windll.psapi.GetProcessMemoryInfo
+        get_info.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+        get_info.restype = wintypes.BOOL
+        if get_info(get_process(), ctypes.byref(pmc), pmc.cb):
             return round(pmc.PeakWorkingSetSize / (1024 * 1024), 1)
     except Exception:  # noqa: BLE001
         pass
