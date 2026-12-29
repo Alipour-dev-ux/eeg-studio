@@ -102,6 +102,7 @@ class MeasuresPage(BasePage):
         "band": 'Frequency band used by every connectivity method.',
         "fmin": 'Lower edge of the connectivity band in Hz.',
         "fmax": 'Upper edge of the connectivity band in Hz.',
+        "conn_summaries": 'Extra columns next to the whole-head mean. Regions follow 10-20 channel names (frontal = Fp, AF, F; parietal = P; interhemispheric = left/right pairs such as F3-F4). Off by default.',
         "save_matrices": 'Keep one channel × channel matrix per subject and method (needed for the connectivity heat maps in Results).',
         "graph_source": 'Which connectivity matrix the graph metrics are computed from.',
         "graph_pct": 'Edges weaker than this percentile of the positive weights are removed before computing graph metrics.',
@@ -297,6 +298,9 @@ class MeasuresPage(BasePage):
         self.save_matrices = QCheckBox("Save connectivity matrices per subject (.npz, one channel × channel matrix "
                                        "per method)")
         o.body.addWidget(self.save_matrices)
+        self.conn_summaries = QCheckBox("Add regional summary columns per method (frontal, fronto-parietal, "
+                                        "interhemispheric, maximum)")
+        o.body.addWidget(self.conn_summaries)
         lay.addWidget(o)
         lay.addStretch(1)
 
@@ -449,6 +453,7 @@ class MeasuresPage(BasePage):
         self.graph_source.setCurrentIndex(max(idx, 0))
         self.graph_pct.setValue(cfg.graph_threshold_pct)
         self.save_matrices.setChecked(cfg.save_matrices)
+        self.conn_summaries.setChecked(cfg.conn_summaries)
         self._refresh_summary()
 
     def store(self, cfg) -> None:
@@ -462,3 +467,4 @@ class MeasuresPage(BasePage):
         cfg.graph_source = self.graph_source.currentData()
         cfg.graph_threshold_pct = float(self.graph_pct.value())
         cfg.save_matrices = self.save_matrices.isChecked()
+        cfg.conn_summaries = self.conn_summaries.isChecked()

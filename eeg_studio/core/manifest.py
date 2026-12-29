@@ -12,6 +12,8 @@ import statistics
 import sys
 from typing import Dict, List, Optional
 
+from .notes import config_notes, ignored_files
+
 HEAD_BYTES = 1 << 20
 
 
@@ -185,6 +187,9 @@ def build(cfg, version: str, units: List[dict], subjects: Dict[str, dict], total
         "peak_memory_mb_main_process": peak_memory_mb(),
         "peak_memory_mb_workers": worker_memory(subjects),
         "preprocessing_steps_applied_counts": steps,
+        "analysed_sampling_rate_hz": sorted({float(r["sfreq_hz"]) for r in subjects.values() if r.get("sfreq_hz")}),
+        "files_not_analysed": ignored_files(units),
+        "settings_notes": config_notes(cfg),
         "how_to_repeat": "Open EEG Studio, load config_used.json from this folder (Settings > Load), point it at the same "
                          "recordings, and run. The fingerprint above must match.",
     }

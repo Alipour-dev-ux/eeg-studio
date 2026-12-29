@@ -12,11 +12,11 @@ import sys
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QHeaderView, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QHeaderView, QLineEdit, QMessageBox,
                                QPushButton, QSplitter, QTableView, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from ..widgets import BasePage, hint, muted, page_title, row
+from ..widgets import BasePage, hint, muted, page_title, row, scrollable
 
 TABLE_TITLES = {"subject_summary": "Subject summary", "channel_summary": "Subject × channel",
                 "epoch_channel": "Subject × epoch × channel"}
@@ -230,7 +230,13 @@ class ResultsPage(BasePage):
         self._canvas = None
         self._fig = None
 
-        root = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        area = scrollable(inner)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        outer.addWidget(area)
+        root = QVBoxLayout(inner)
         root.setContentsMargins(28, 24, 28, 24)
         root.setSpacing(12)
         root.addWidget(page_title("Results"))
@@ -281,10 +287,24 @@ class ResultsPage(BasePage):
         self._plot_note = hint("Plots appear here once results are loaded.")
         self._figure_host.addWidget(self._plot_note)
         pl.addLayout(self._figure_host, 1)
+        self.cursor_lbl = muted("Move the pointer over the plot to read the values.")
+        self.cursor_lbl.setWordWrap(True)
+        self.details_chk = QCheckBox("Show plot details (what is shown and the parameters used)")
+        self.details_chk.setChecked(True)
+        self.details_lbl = hint("")
+        self.details_lbl.setWordWrap(True)
+        self.details_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        pl.addWidget(self.cursor_lbl)
+        pl.addWidget(self.details_chk)
+        pl.addWidget(self.details_lbl)
+        plot.setMinimumHeight(620)
         self.split.addWidget(plot)
         self.split.setStretchFactor(0, 3)
         self.split.setStretchFactor(1, 2)
         root.addWidget(self.split, 1)
+        self.tabs.setMinimumHeight(220)
+        self.split.setChildrenCollapsible(False)
+        self.details_chk.toggled.connect(self.details_lbl.setVisible)
 
         self.load_btn.clicked.connect(self._choose_folder)
         self.refresh_btn.clicked.connect(lambda: self.load_folder(self._folder))
@@ -470,12 +490,59 @@ class ResultsPage(BasePage):
             return False
         self._fig = Figure(figsize=(6, 3), layout="constrained")
         self._canvas = FigureCanvasQTAgg(self._fig)
+        self._canvas.setMinimumHeight(340)
+        self._tip = None
+        self._canvas.mpl_connect("motion_notify_event", self._on_hover)
+        self._canvas.mpl_connect("figure_leave_event", lambda _e: self._hide_tip())
         self._plot_note.hide()
         self._figure_host.addWidget(self._canvas, 1)
         return True
 
+    # ── mouse readout and details (1.16.0) ────────────────────────
+    def _hide_tip(self) -> None:
+        if getattr(self, "_tip", None) is None:
+            return
+        try:
+            self._tip.remove()
+        except (ValueError, NotImplementedError):
+            pass                                      # the figure was cleared in the meantime
+        self._tip = None
+        self._canvas.draw_idle()
+
+    def _on_hover(self, event) -> None:
+        hover = getattr(event.inaxes, "eegs_hover", None) if event.inaxes is not None else None
+        found = hover(event.xdata, event.ydata) if hover else None
+        if not found:
+            self._hide_tip()
+            return
+        text, xy = found
+        self.cursor_lbl.setText(text.replace("\n", "   ·   "))
+        ax = event.inaxes
+        if self._tip is not None:
+            try:
+                self._tip.remove()
+            except (ValueError, NotImplementedError):
+                pass
+        # keep the box inside the figure: flip it to the other side of the pointer near the right / top edge
+        w, h = self._fig.bbox.width, self._fig.bbox.height
+        ax_x, ax_y = ax.transData.transform(xy)        # where the box is anchored, in figure pixels
+        right, top = ax_x > 0.6 * w, ax_y > 0.6 * h
+        c = self._colors()
+        self._tip = ax.annotate(text, xy=xy, xytext=(-12 if right else 12, -12 if top else 12),
+                                textcoords="offset points", ha="right" if right else "left",
+                                va="top" if top else "bottom", fontsize=8, color=c["fg"], zorder=20,
+                                bbox=dict(boxstyle="round", fc=c["bg"], ec=c["acc"], alpha=0.95))
+        self._tip.set_in_layout(False)                # the box must not resize the plot
+        self._canvas.draw_idle()
+
+    def _run_config(self):
+        from ...core import plot_info
+        return plot_info.load_run_config(self._folder) if self._folder else None
+
     def _clear_plot(self) -> None:
         self._last_data = None
+        self._tip = None
+        self.details_lbl.setText("")
         if self._canvas is not None:
             self._fig.clear()
             self._canvas.draw_idle()
@@ -504,15 +571,26 @@ class ResultsPage(BasePage):
         df = df.replace([np.inf, -np.inf], np.nan)
         c = self._colors()
         self._fig.clear()
+        self._tip = None
         self._fig.set_facecolor(c["bg"])
         self._pca_loadings = None
+        from ...core import plot_info
+        total = len(self._tables[key])
+        g_now = self.group_combo.currentText()
+        f2_now = grouped_value(self.feat2_combo) if mode == "Scatter" else ""
+        bars = bool(mode == "By group" and key == "subject_summary" and g_now in df.columns
+                    and df.groupby(g_now)[feat].count().max() <= 1)
+        self.details_lbl.setText(plot_info.describe(
+            mode, key, feat if mode != "PCA of features" else "", f2_now or "", g_now,
+            n=int(df[feat].count()) if mode == "Histogram" else len(df), cfg=self._run_config(),
+            sampled_from=total if total > len(df) else 0, bars=bars))
         if mode == "PCA of features":
             return self._plot_pca(df, c)
         ax = self._fig.add_subplot(111)
         ax.set_facecolor(c["bg"])
         try:
             if mode == "Histogram":
-                self._last_data = RP.histogram(ax, df, feat, c)
+                self._last_data = RP.histogram(ax, df, feat, c, noun=plot_info.row_noun(key))
             elif mode == "Scatter":
                 f2 = grouped_value(self.feat2_combo)
                 self._last_data = RP.scatter(ax, df, feat, f2, c) if f2 else None
@@ -551,6 +629,8 @@ class ResultsPage(BasePage):
         from ...core import conn_view, result_plots as RP
         c = self._colors()
         self._fig.clear()
+        self._tip = None
+        self.details_lbl.setText("")
         self._fig.set_facecolor(c["bg"])
         ax = self._fig.add_subplot(111)
         ax.set_facecolor(c["bg"])
@@ -577,6 +657,10 @@ class ResultsPage(BasePage):
                 mat = mats[method]
                 title = f"{conn_view.info_for(method)['label']} · {sel}"
             self._last_data = RP.matrix(self._fig, ax, mat, ch, method, title, c)
+            from ...core import plot_info
+            inf = conn_view.info_for(method)
+            self.details_lbl.setText(plot_info.describe_matrix(inf["label"], inf["text"], inf["rng"], self._run_config(),
+                                                               group_mean=mode == "Group mean matrix"))
         except Exception as e:  # noqa: BLE001
             ax.text(0.5, 0.5, f"Cannot draw: {e}", ha="center", va="center", color=c["mu"], transform=ax.transAxes)
         self._canvas.draw_idle()
@@ -600,6 +684,7 @@ class ResultsPage(BasePage):
                 if getattr(self, "_pca_loadings", None) is not None:      # PCA: the loadings go next to the scores
                     self._pca_loadings.to_csv(os.path.splitext(path)[0] + "_loadings.csv")
             else:
+                self._hide_tip()
                 self._fig.savefig(path, dpi=300, facecolor=self._fig.get_facecolor())
             self.statusMessage.emit(f"Saved {path}")
         except Exception as e:  # noqa: BLE001

@@ -1,8 +1,31 @@
 # EEG Studio - Changelog
 
-## Unreleased
+## 1.16.1 - Update 22 (formulas, shortest epoch, connectivity cross-check)
+Cumulative: contains Updates 2-22. No algorithm and no feature value changed.
+
+- Measures reference table and data_dictionary.csv: new column `formula`; the reference table also gives the shortest epoch at which each measure returns a value.
+- New settings note: a selected measure that would be empty with the chosen epoch length is named (run log, `eeg-studio-cli --check`, run_report.json). Example: IAF-anchored bands need 512 samples; 2 s at 250 Hz gives 500.
+- Coherence, debiased wPLI and orthogonalised AEC compared with MNE-Connectivity (same values); test added. PLV limitation stated (short FIR filter).
+
+## 1.16.0 - Update 21 (scrolling pages, readable plots, connectivity columns, method documentation)
+Cumulative: contains Updates 2-21. Existing feature values are computed as before; columns are only added.
+
+- The whole Run page and the Results page scroll.
+- Results plots: values shown under the pointer on every plot; a details panel states what is shown and the settings and parameters used; the histogram axis names what is counted.
+- Fixed: "By group" on the subject summary showed only the first row of a group as a bar when the group had several recordings. A box plot is drawn now.
+- New column `Imaginary_Coherence_abs` (the signed `Imaginary_Coherence` mean is unchanged). Optional regional and maximum summaries per connectivity method (off by default).
+- The sampling rate analysed is recorded (meta.json, run_report.json `analysed_sampling_rate_hz`).
+- Documentation written from the code: docs/METHODS.md; the measures reference table now includes connectivity and graph measures and their limitations; data_dictionary.csv describes connectivity and graph columns. Corrected: the Welch segment is up to 4 s (the whole epoch when shorter).
+- Known-answer tests for the connectivity measures that run without MNE.
+- Resume recomputes runs that used imaginary coherence, so that all rows have the new column.
+
+## 1.15.3 - Update 20 (peak memory on Windows, settings notes, duplicate files)
+Cumulative: contains Updates 2-20. No algorithm and no feature value changed.
 
 - Fixed: on Windows the run manifest did not record peak memory (the process handle was passed truncated).
+- Fixed: a recording left out because another file has the same subject and condition is now named in the log and in run_report.json (`files_not_analysed`).
+- Settings notes in the log, in `eeg-studio-cli --check` and in run_report.json (`settings_notes`): connectivity band below the high-pass, low-pass cutting into Gamma, less than 60 s analysed per recording.
+- Merged from the repository: the `eeg-studio` command prints an install hint when PySide6 is missing; `python -m eeg_studio`; packaging metadata; two test corrections.
 
 ## 1.15.2 - Update 19 (more file formats, one preset for all measures, user guide by tool)
 Cumulative: contains Updates 2-19. No algorithm and no feature value changed.

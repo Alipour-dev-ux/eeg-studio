@@ -55,6 +55,9 @@ def category_of(col: str) -> str:
         return _SUB_OF[c]
     if c in _CONN:
         return CAT_CONN
+    for suf in ("_abs", "_frontal", "_fronto_parietal", "_interhemispheric", "_max"):
+        if c.endswith(suf) and c[:-len(suf)] in _CONN:
+            return category_of(c[:-len(suf)])
     if c in _GRAPH:
         return CAT_GRAPH
     if c.startswith(("FAA_", "ASY_")):

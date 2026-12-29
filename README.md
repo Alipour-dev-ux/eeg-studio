@@ -2,7 +2,7 @@
 
 A desktop program (Windows) and Python package for **batch extraction of EEG features** without writing code: 43 single-channel measures (116 output columns: spectral, entropy/complexity, fractal, nonlinear, time-domain), 16 connectivity methods, graph metrics (20 columns) with Network-Based Statistic, PCA of the feature table, ERP/ERD, microstates, FAA, optional current source density (CSD) and HRV from an ECG channel. Runs in parallel over subjects, saves results incrementally and can resume.
 
-> Status: version 1.15.2. Many measures are checked against known answers and independent implementations (antropy, NeuroKit2, MNE-Connectivity); see [validation/](validation/README.md) for what passed, what differs by definition, and the documented limitations (for example the Hurst estimator on short epochs and the correlation dimension of very smooth signals). Not a medical device; for research use.
+> Status: version 1.16.1. Many measures are checked against known answers and independent implementations (antropy, NeuroKit2, MNE-Connectivity); see [validation/](validation/README.md) for what passed, what differs by definition, and the documented limitations (for example the Hurst estimator on short epochs and the correlation dimension of very smooth signals). Not a medical device; for research use.
 
 ## Install
 Python 3.11 or newer, 64-bit (tested in CI on 3.11, 3.12 and 3.13). The libraries are installed automatically by pip:

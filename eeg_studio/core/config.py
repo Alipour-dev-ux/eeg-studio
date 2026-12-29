@@ -80,7 +80,8 @@ GRAPH_SOURCES = {
 # Fields added by later updates: while they still have their default value they are left out of the fingerprint, so results
 # computed by an earlier version stay valid for 'resume'.
 _NEW_FIELD_DEFAULTS = {"csd": False, "ica": False, "ica_variance": 0.99, "ica_frontal_ratio": 2.5, "ica_kurtosis": 5.0,
-                       "ica_max_remove": 2, "asr": False, "asr_cutoff": 20.0, "asr_max_removed": 0.66}
+                       "ica_max_remove": 2, "asr": False, "asr_cutoff": 20.0, "asr_max_removed": 0.66,
+                       "conn_summaries": False}
 CSD_VERSION = 2          # 2 = CSD also reaches the MNE connectivity measures (Update 12); CSD results of version 1 are recomputed on resume
 _NON_RESULT_FIELDS = {"output_dir", "n_workers", "resume", "subjects", "max_subjects",
                       "save_epoch_level", "save_matrices", "conditions", "files", "channel_check_signal"}
@@ -125,6 +126,7 @@ class PipelineConfig:
     conn_fmin: float = 8.0
     conn_fmax: float = 13.0
     plv_mode: str = PLV_WITHIN_EPOCH
+    conn_summaries: bool = False              # 1.16.0: extra regional / max columns per connectivity method
     graph_source: str = "auto"
     csd: bool = False                         # Update 9: spherical-spline current source density before all measures (needs electrode positions)
     ica: bool = False                         # Update 15: remove eye (blink) components with ICA after re-referencing; off = unchanged
@@ -176,6 +178,8 @@ class PipelineConfig:
         for k in ("enabled_single", "enabled_connectivity", "enabled_graph", "channels"):
             d[k] = sorted(d[k]) if k != "channels" else list(d[k])
         d["_preproc_order"] = PREPROC_ORDER_VERSION      # a different step order gives different data
+        if "imcoh_mne" in self.enabled_connectivity:
+            d["_imcoh_columns"] = 2          # 1.16.0 added Imaginary_Coherence_abs: older parts are recomputed on resume
         if self.csd:
             d["_csd_version"] = CSD_VERSION
         if self.asr:

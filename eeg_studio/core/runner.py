@@ -32,6 +32,7 @@ from .channels import audit_channels, channel_set_key, describe, restrict_channe
 from .connectivity import compute_connectivity_mne, pn_eeg_plv
 from .dataset import (create_epochs_from_raw, detect_folder_structure, load_subject, select_units, units_from_files)
 from .graph import compute_graph_selected
+from .notes import config_notes
 from .measures import (SINGLE_CHANNEL_BY_KEY, _build_dispatch, run_single_channel_measures)
 
 Emit = Callable[[dict], None]
@@ -269,6 +270,9 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
                     except Exception as e:  # noqa: BLE001
                         log.warning("PAC failed: %s", e)
                         summary["PAC_MI"] = np.nan
+        if cfg.conn_summaries and mats:
+            from .conn_summaries import summarise
+            summary.update(summarise(mats, list(ch_names)))
         progress(0.93, "graph")
 
         # ── graph ─────────────────────────────────────────────────
@@ -296,7 +300,7 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
         meta = {"subject": subject, "condition": condition, "unit": sid, "status": "ok",
                 "measure_seconds": summary_timings, "peak_memory_mb": peak_mb,
                 "fingerprint": cfg.fingerprint(), "channel_set": channel_set_key(channel_list),
-                "channels": ch_names,
+                "channels": ch_names, "sfreq_hz": sfreq,
                 "seconds": round(time.time() - t0, 2), "summary": summary,
                 "has_epoch_level": has_epoch_level, "has_matrices": has_matrices,
                 "preprocessing": {"file": info.get("file"), "applied": info.get("applied"),
@@ -308,7 +312,7 @@ def process_subject(sid: str, structure: dict, cfg_dict: dict, out_dir: str,
         progress(1.0, "done")
         return {"subject": sid, "status": "ok", "seconds": meta["seconds"], "message": "",
                 "applied": info.get("applied") or [],
-                "measure_seconds": summary_timings, "peak_memory_mb": peak_mb}
+                "measure_seconds": summary_timings, "peak_memory_mb": peak_mb, "sfreq_hz": sfreq}
 
     except Cancelled:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -458,6 +462,8 @@ class PipelineRunner:
                                + "; ".join(f"{p['subject']}: {p['message']}" for p in problems[:5]))
         cfg.save(os.path.join(out_dir, "config_used.json"))
         self._units = units
+        for note in config_notes(cfg):
+            self._say("WARNING", note)
         for u in units:
             if u["warning"]:
                 self._say("WARNING", u["warning"], u["uid"])

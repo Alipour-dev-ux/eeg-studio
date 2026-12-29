@@ -69,6 +69,8 @@ def compute_connectivity_mne(epochs, sfreq: float, enabled: Iterable[str],
                          >= np.count_nonzero(np.isfinite(upper_values) & (upper_values != 0)))
             edge_values = np.nan_to_num(lower_values if use_lower else upper_values, nan=0.0)
             results[key] = float(np.mean(edge_values))
+            if method == 'imcoh':     # 1.16.0, extra column: the signed mean above cancels out, this one does not
+                results[key + "_abs"] = float(np.mean(np.abs(edge_values)))
             strengths = np.abs(edge_values) if method == 'imcoh' else np.clip(edge_values, 0.0, 1.0)
             mat = np.zeros((n_ch, n_ch), dtype=float)
             if use_lower:
