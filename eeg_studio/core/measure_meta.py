@@ -107,6 +107,21 @@ CROSS_CHECK: Dict[str, str] = {
     "correlation_dimension": "documented limitation (alternative method planned)",
 }
 CROSS_CHECK_DEFAULT = "see validation report (per-measure result not recorded here)"
+_R3 = "validation round 3 (synthetic data): "
+CROSS_CHECK.update({
+    "fuzzy_entropy": _R3 + "same as NeuroKit2 with membership power n = 1; the program uses n = 2, so values differ from that default",
+    "dispersion_entropy": _R3 + "agrees with NeuroKit2 after converting its value to natural log",
+    "renyi_tsallis": _R3 + "same as NeuroKit2 (Renyi: natural log)",
+    "spectral_flatness": _R3 + "same as a SciPy geometric/arithmetic mean on the same spectrum",
+    "multitaper_power": _R3 + "same as SciPy with equal taper weights; MNE weights tapers differently (r = 0.99)",
+    "dwt_features": _R3 + "same energies as PyWavelets when both start at the same sample; default start differs",
+    "rqa": _R3 + "DET same as NeuroKit2 (same delay and threshold); L, ENTR, LAM not compared",
+    "mfdfa": _R3 + "h(2) matches NeuroKit2 DFA when only forward segments are used; the program uses both ends (r = 0.97)",
+    "sevcik_fd": _R3 + "same as NeuroKit2",
+    "emd_features": _R3 + "low agreement with PyEMD for IMF1 energy (rank correlation 0.66): sifting rules differ",
+    "boxcount_fd": "no reference tool compared",
+    "iaf_bands": "not compared (uses the multitaper spectrum)",
+})
 
 SLOW_NOTE = {True: "slow", False: ""}
 

@@ -1,4 +1,4 @@
-# EEG Studio: methods and stated limitations (1.16.1)
+# EEG Studio: methods and stated limitations (1.16.2)
 
 Written from the code. The full table (definition, formula, parameters, shortest epoch, reference, limitation) is `EEG_Studio_measures_reference.csv`.
 
@@ -50,7 +50,7 @@ Graph measures use one connectivity matrix (auto = PLI if enabled), absolute wei
 - Single-channel measures have been compared with reference tools (scripts in `validation/` of the repository).
 - Coherence (squared), debiased wPLI and orthogonalised AEC give the same values as MNE-Connectivity on synthetic data with matched band and window (`tests/test_update22_crosscheck.py`).
 - PLI, wPLI and imaginary coherence are calls to MNE-Connectivity. PLV is a different estimator from MNE `plv`, and the other connectivity measures have known-answer tests only.
-- The measures added in 1.8.0 (entropies, RQA, MF-DFA, wavelet, EMD, IAF bands and others) have not yet been compared numerically with reference tools.
+- Measures added in 1.8.0, compared with NeuroKit2, PyWavelets, PyEMD, MNE and SciPy on synthetic data (`validation/compare_external_round3.py`): same values for RQA determinism, Sevcik dimension, spectral flatness and Tsallis entropy; same values after matching the definition for Renyi and dispersion entropy (log base), fuzzy entropy (membership power), multitaper power (taper weights) and wavelet energies (start sample). Differences to report: fuzzy entropy uses power n = 2 (NeuroKit2 default n = 1); MF-DFA uses segments from both ends; wavelet level energies depend on where the transform starts; EMD results depend strongly on the sifting rules (rank correlation 0.66 with PyEMD). Box-counting dimension, IAF-anchored bands and the RQA indices L, ENTR and LAM were not compared.
 
 ## Shortest epoch
 

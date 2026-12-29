@@ -1,5 +1,10 @@
 # EEG Studio - Changelog
 
+## 1.16.2 - Update 23 (cross-check of the 1.8.0 measures)
+Cumulative: contains Updates 2-23. No algorithm and no feature value changed.
+
+- The measures added in 1.8.0 were compared with reference tools; results and differences are in docs/METHODS.md, the measures reference table and validation/ of the repository.
+
 ## 1.16.1 - Update 22 (formulas, shortest epoch, connectivity cross-check)
 Cumulative: contains Updates 2-22. No algorithm and no feature value changed.
 

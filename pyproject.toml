@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eeg-studio"
-version = "1.16.1"
+version = "1.16.2"
 readme = "README.md"
 description = "EEG Studio: feature extraction (single-channel measures, connectivity, graph metrics) for resting-state EEG, with a Qt interface and a headless command line"
 requires-python = ">=3.10"
