@@ -37,6 +37,9 @@ def hrv_from_ecg(ecg, fs):
     out = {"HR_Mean": float(60.0 / np.mean(rr[ok])) if ok.any() else np.nan}
     rr = rr[ok]
     tt = t[1:][ok]
+    if len(rr) < 2:                                 # too few plausible RR intervals (0.3-2.0 s) for variability measures
+        out.update({k: np.nan for k in names[1:]})
+        return out
     out["HRV_SDNN"] = float(np.std(rr, ddof=1) * 1000)
     dr = np.diff(rr)
     out["HRV_RMSSD"] = float(np.sqrt(np.mean(dr ** 2)) * 1000)

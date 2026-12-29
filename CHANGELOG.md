@@ -1,5 +1,9 @@
 # EEG Studio - Changelog
 
+## Unreleased
+
+- Fixed: HRV (`eeg-studio-cli hrv`) stopped with an IndexError when fewer than two RR intervals fell in the plausible 0.3-2.0 s range (for example a very fast rhythm or a poor ECG channel). The variability measures are now NaN in that case; no other value changes.
+
 ## 1.16.2 - Update 23 (cross-check of the 1.8.0 measures)
 Cumulative: contains Updates 2-23. No algorithm and no feature value changed.
 
