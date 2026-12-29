@@ -39,6 +39,17 @@ class TestExtras(unittest.TestCase):
         self.assertGreater(r["HRV_RMSSD"], 15.0)
         self.assertGreater(r["HRV_HF"], 3 * r["HRV_LF"])
 
+    def test_hrv_without_plausible_rr_returns_nan(self):
+        fs, dur = 250.0, 60
+        t = np.arange(0, dur, 1 / fs)
+        ecg = np.zeros_like(t)
+        for b in np.arange(0, dur, 0.27):                                    # 222 bpm: every RR is below the 0.3 s limit
+            ecg += np.exp(-((t - b) ** 2) / (2 * 0.012 ** 2))
+        ecg += 0.02 * np.random.default_rng(1).normal(size=len(t))
+        r = HRV.hrv_from_ecg(ecg, fs)
+        self.assertEqual(set(r), {"HR_Mean", "HRV_SDNN", "HRV_RMSSD", "HRV_pNN50", "HRV_LF", "HRV_HF", "HRV_LF_HF"})
+        self.assertTrue(all(np.isnan(v) for v in r.values()))
+
     def test_nbs(self):
         rng = np.random.default_rng(2)
         n, ng = 16, 25
