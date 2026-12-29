@@ -29,4 +29,15 @@ TKEO, approximate entropy, Sevcik FD, DFA, Hurst and Lempel-Ziv against theory (
 distribution) and independent definitions. `compare_external.py` adds antropy (zero crossings, Lempel-Ziv, approximate
 entropy, DFA) and NeuroKit2 (Sevcik, Hurst). Thresholds: `thresholds.json` version 2 (new values derived from theory
 before the new tests were run). Not covered yet: correlation dimension, Lyapunov, RQA, MF-DFA, EMD, DWT, specparam,
-the connectivity measures other than coherence and wPLI^2, and the graph metrics.
+and connectivity measures other than coherence and wPLI^2.
+
+## Round 3: graph metrics
+`tests/test_validation_graph.py` checks graph metrics against known-answer graphs and independent NumPy reference
+implementations in `validation/reference_defs.py` (the references do not use NetworkX). Coverage includes average degree,
+average clustering, path length, global efficiency and average betweenness; complete and star graph expectations;
+thresholding at 0%, 50%, 80% and 90%; equivalent full-matrix, upper-triangle, flattened and lower-triangle input layouts;
+NaN handling; and disconnected-graph path-length behavior. These tests complement the graph-metric implementation in
+`eeg_studio/core/graph.py`.
+
+The graph metrics are therefore covered by the current validation tests; they should not be listed as an outstanding
+validation area.
