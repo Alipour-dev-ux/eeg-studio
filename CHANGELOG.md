@@ -4,6 +4,7 @@
 Cumulative: contains Updates 2-23. No algorithm and no feature value changed.
 
 - The measures added in 1.8.0 were compared with reference tools; results and differences are in docs/METHODS.md, the measures reference table and validation/ of the repository.
+- Validation documentation: documented the existing graph-metric validation coverage in `validation/README.md`.
 
 ## 1.16.1 - Update 22 (formulas, shortest epoch, connectivity cross-check)
 Cumulative: contains Updates 2-22. No algorithm and no feature value changed.
