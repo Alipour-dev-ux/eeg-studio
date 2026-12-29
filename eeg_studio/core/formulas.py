@@ -1,0 +1,86 @@
+"""Formula of every output as implemented (1.16.1), written from the code. Documentation only: nothing here is computed.
+
+Notation: x = one epoch of one channel (volts), N = number of samples, fs = sampling rate, d = first difference of x,
+P(f) = power spectral density, H = Shannon entropy.
+"""
+from __future__ import annotations
+
+SINGLE = {
+    "petrosian_fd": "log10 N / (log10 N + log10(N / (N + 0.4 Nd))), Nd = number of sign changes of d",
+    "katz_fd_matlab": "log10 n / (log10 n + log10(D / L)), n = N-1, L = sum sqrt(1 + d^2), D = max sqrt(j^2 + (x0 - xj)^2), x in uV",
+    "katz_fd": "log10(L / a) / (log10(L / a) + log10(D / L)), L = sum |d|, a = mean |d|, D = max |xj - x0|",
+    "higuchi_fd": "slope of ln Lm(k) against ln(1/k), k = 1..10; Lm(k) = mean over start points of the normalised curve length",
+    "higuchi_fd_v2": "slope of ln of the mean curve length against ln(1/k), k = 1..8 (MATLAB-style normalisation)",
+    "correlation_dimension": "slope of ln C(eps) against ln eps; C(eps) = share of embedded point pairs closer than eps",
+    "dfa_original": "slope of ln F(n) against ln n; F(n) = RMS of the linearly detrended cumulative sum in windows of n samples, n = 4..N/10",
+    "dfa_alternative": "as DFA, with 20 logarithmically spaced window sizes from 4 to N/10",
+    "hurst_exponent": "slope of ln(m SD(x_m)) against ln m; x_m = x averaged in bins of m = 1, 2, 4, ...",
+    "lyaprosen": "slope x fs of the mean ln distance between nearest-neighbour trajectories over the first 8 steps (Rosenstein)",
+    "lyapunov_simple": "as Largest Lyapunov (Rosenstein) with embedding dimension 5 and delay 1",
+    "spectral_entropy": "-sum p log2 p / log2 K, p = P(f) / sum P(f) over the K non-zero periodogram bins",
+    "lempel_ziv_complexity": "c log2 N / N, c = number of distinct patterns in the sequence (x > median)",
+    "statistical_features": "Mean; Variance = mean (x - mean)^2; RMS = sqrt(mean x^2); Peak_to_peak = max - min; Skewness = m3 / m2^1.5; "
+                            "Kurtosis = m4 / m2^2 - 3 (m_k = k-th central moment)",
+    "hjorth_parameters": "Activity = var x; Mobility = sqrt(var x' / var x); Complexity = Mobility(x') / Mobility(x); x' = d fs",
+    "zero_crossing_rate": "number of changes of sign(x) / N",
+    "morphological_length": "sum |d|",
+    "line_length": "sum |d|",
+    "signal_energy": "sum x^2",
+    "tkeo": "psi[n] = x[n]^2 - x[n-1] x[n+1]; mean and maximum of psi (end values copied from the neighbour)",
+    "frequency_domain_features": "Abs = integral of the Welch P(f) over the band; Rel = Abs / integral of P(f) up to 45 Hz; ratios of Abs values",
+    "individual_alpha_frequency": "IAF_Peak = frequency of the largest P(f) in 7-14 Hz; IAF_CoG = sum f P(f) / sum P(f) in 7-14 Hz",
+    "spectral_edge_frequency": "lowest f at which the cumulative P(f) reaches 90% (SEF90) or 95% (SEF95) of the total",
+    "aperiodic_1f": "log10 P = offset - exponent x log10 f, fitted on 2-40 Hz, refitted on points at or below the median residual",
+    "log_band_power": "log10(Abs band power)",
+    "alpha_log_power": "ln(Abs alpha power)",
+    "sample_entropy": "-ln(A / B), B and A = number of template pairs of length m and m+1 within 0.2 SD (Chebyshev distance)",
+    "permutation_entropy": "-sum p ln p / ln(3!), p = frequency of each ordinal pattern of order 3",
+    "multiscale_entropy": "sample entropy of x averaged in blocks of s = 1..5 samples (tolerance 0.2 SD of x); MSE_Area = sum",
+    "multitaper_power": "as Band powers, with P(f) from DPSS multitapers (NW = 3); Rel refers to 0.5-45 Hz",
+    "specparam": "specparam (FOOOF) model: aperiodic component plus Gaussian peaks, fitted on 2-40 Hz",
+    "iaf_bands": "multitaper power in [IAF-6, IAF-4], [IAF-4, IAF-2], [IAF-2, IAF], [IAF, IAF+2] Hz; Rel refers to 1-40 Hz",
+    "spectral_flatness": "exp(mean ln P(f)) / mean P(f), 1-45 Hz",
+    "renyi_tsallis": "Renyi = -ln(sum p^2) / ln K; Tsallis = (1 - sum p^2) / (1 - 1/K); p = normalised P(f), 1-45 Hz",
+    "approximate_entropy": "phi(m) - phi(m+1), phi = mean ln share of templates within 0.2 SD (m = 2, self-matches included)",
+    "fuzzy_entropy": "ln phi(m) - ln phi(m+1), phi = mean similarity exp(-(D / 0.2)^2) of mean-removed templates (m = 2)",
+    "dispersion_entropy": "H of the patterns of length 2 after mapping x to 6 classes by the normal CDF, divided by ln 36",
+    "rqa": "DET = recurrence points on diagonal lines / all; L = mean diagonal length; ENTR = H of diagonal lengths; LAM = same for vertical lines",
+    "mfdfa": "h(q) = slope of ln Fq(s) against ln s; width = h(-3) - h(3)",
+    "boxcount_fd": "slope of ln(number of occupied boxes) against ln(grid size 8..128), waveform scaled to the unit square",
+    "sevcik_fd": "1 + ln L / ln(2(N-1)), L = length of the waveform scaled to the unit square",
+    "dwt_features": "Rel = energy of one db4 wavelet level / total energy; DWT_Entropy = H of these shares / ln(number of levels)",
+    "emd_features": "Rel_E = energy of IMF / energy of all IMFs; F1 = zero crossings of IMF1 / (2 x duration); N = number of IMFs",
+}
+
+# keyed by output column; phi = instantaneous phase, S = cross-spectrum, Im = imaginary part, E = mean over epochs
+CONNECTIVITY = {
+    "PLI": "| E sign(Im S_xy) |, band average, mean over channel pairs",
+    "wPLI": "| E Im S_xy | / E |Im S_xy|",
+    "Imaginary_Coherence": "Im( E S_xy / sqrt(E S_xx E S_yy) )",
+    "PLV_pn_eeg": "| mean exp(i (phi_x - phi_y)) | over time (within epoch) or over epochs",
+    "Coherence": "|E S_xy|^2 / (E S_xx E S_yy)",
+    "wPLI_debiased": "((sum Im S)^2 - sum (Im S)^2) / ((sum |Im S|)^2 - sum (Im S)^2), sums over epochs",
+    "AEC_orth": "corr(|z_x|, |Im(z_y conj(z_x) / |z_x|)|), mean of both directions; z = analytic signal",
+    "MI": "sum p(a,b) ln(p(a,b) / (p(a) p(b))) with Miller-Madow correction",
+    "Sync_Likelihood": "probability that y recurs at the times at which x recurs (embedding dimension 5, reference rate 0.05)",
+    "S_Estimator": "1 + sum l_i ln l_i / ln M, l_i = normalised eigenvalues of the M x M correlation matrix",
+    "PDC": "|A_ij(f)| / sqrt(sum over i of |A_ij(f)|^2), A(f) = I - sum A_k exp(-2 pi i f k / fs)",
+    "DTF": "|H_ij(f)| / sqrt(sum over j of |H_ij(f)|^2), H = A^-1",
+    "STE": "H(y_t+1 | y_t) - H(y_t+1 | y_t, x_t) on ordinal patterns of order 3",
+    "PAC_MI": "(ln 18 + sum p ln p) / ln 18, p = mean gamma amplitude per theta phase bin",
+    "PAC_MVL": "|mean(A_gamma exp(i phi_theta))| / mean A_gamma (normalised mean vector length)",
+    "PAC_PLV": "|mean exp(i (phi_theta - phi_amp))|, phi_amp = theta-band phase of the gamma envelope",
+}
+
+GRAPH = {
+    "degree": "mean number of edges per node", "strength": "mean sum of edge weights per node",
+    "clustering": "mean weighted clustering coefficient", "path_length": "mean shortest path length, distance = 1 / weight",
+    "global_efficiency": "mean of 1 / shortest path length over node pairs", "local_efficiency": "mean global efficiency of each node's neighbourhood",
+    "modularity": "Q of the detected communities", "betweenness": "mean share of shortest paths through a node",
+    "eigenvector": "mean entry of the leading eigenvector of the weight matrix", "assortativity": "correlation of the degrees at the two ends of edges",
+    "small_world": "(C / C_random) / (L / L_random)", "mst": "diameter, leaf fraction and mean weight of the maximum spanning tree",
+    "participation": "1 - sum over modules of (strength into the module / node strength)^2, mean over nodes",
+    "rich_club": "sum of the edge weights among the top quarter of nodes by degree / sum of the same number of strongest weights of the graph",
+    "hubs": "Hub_Count = nodes whose z(strength) + z(betweenness) exceeds mean + 1 SD; Hub_Strength_Max = largest node strength",
+    "algebraic_connectivity": "second smallest Laplacian eigenvalue; largest adjacency eigenvalue",
+}

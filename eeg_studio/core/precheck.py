@@ -12,6 +12,7 @@ from typing import Dict, List
 
 from .config import PipelineConfig
 from .measure_specs import SINGLE_CHANNEL_BY_KEY
+from .notes import config_notes
 
 OK, WARN, ERROR = "ok", "warning", "error"
 
@@ -44,6 +45,8 @@ def check(cfg: PipelineConfig) -> Dict:
 
     for e in cfg.validate():
         add(ERROR, e)
+    for note in config_notes(cfg):
+        add(WARN, note)
     unknown = [k for k in cfg.enabled_single if k not in SINGLE_CHANNEL_BY_KEY]
     if unknown:
         add(ERROR, "Unknown single-channel measure(s): " + ", ".join(unknown))

@@ -35,7 +35,7 @@ def test_run_writes_dictionary_with_all_output_columns(env):
     path = os.path.join(cfg.output_dir, R.FILE_DICT)
     assert os.path.exists(path)
     d = pd.read_csv(path)
-    assert list(d.columns) == ["column", "measure", "unit", "parameter"]
+    assert list(d.columns) == ["column", "measure", "unit", "parameter", "formula"]
     for f in (R.FILE_SUMMARY, R.FILE_CHANNEL, R.FILE_EPOCH):
         for c in pd.read_csv(os.path.join(cfg.output_dir, f), nrows=0).columns:
             assert c in set(d["column"]), (f, c)

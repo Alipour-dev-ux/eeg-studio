@@ -226,9 +226,12 @@ def _best(cands: List[dict]) -> dict:
 
 def _unit(sid: str, cond: str, cands: List[dict], warning: Optional[str] = None) -> dict:
     best = _best(cands)
-    if len(cands) > 1:
-        warning = f"{len(cands)} recordings for {cond or 'this subject'}; using {os.path.basename(best['file_path'])}"
-    return {'uid': unit_id(sid, cond), 'subject': sid, 'condition': cond, 'file': best, 'warning': warning}
+    ignored = sorted({r['file_path'] for r in cands if r['file_path'] != best['file_path']})
+    if ignored:
+        warning = (f"{len(ignored) + 1} recordings for {cond or 'this subject'}; using {os.path.basename(best['file_path'])}, "
+                   f"not analysed: {', '.join(os.path.basename(f) for f in ignored)}")
+    return {'uid': unit_id(sid, cond), 'subject': sid, 'condition': cond, 'file': best, 'warning': warning,
+            'ignored': ignored}
 
 
 def select_units(file_map: dict, subjects: List[str], conditions: Optional[List[str]] = None

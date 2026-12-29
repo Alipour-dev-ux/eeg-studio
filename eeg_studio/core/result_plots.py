@@ -24,14 +24,45 @@ def _style(ax, c: Dict[str, str]) -> None:
     ax.set_axisbelow(True)
 
 
-def histogram(ax, df: pd.DataFrame, feat: str, c: Optional[dict] = None) -> pd.DataFrame:
+# ── mouse readout (1.16.0): every draw function leaves `ax.eegs_hover(x, y)` -> (text, (x, y)) or None ──
+def _num(v) -> str:
+    return "n/a" if v is None or not np.isfinite(v) else f"{v:.4g}"
+
+
+def _nearest(ax, xs, ys, x, y, radius: float = 12.0):
+    """Index of the plotted point within `radius` screen pixels of the pointer, or None."""
+    if not len(xs):
+        return None
+    pts = ax.transData.transform(np.column_stack([xs, ys]))
+    d = np.hypot(*(pts - ax.transData.transform((x, y))).T)
+    i = int(np.nanargmin(d))
+    return i if d[i] <= radius else None
+
+
+def _row_label(df: pd.DataFrame, idx) -> str:
+    parts = [f"{k} {df.at[idx, k]}" for k in ("subject", "condition", "channel", "epoch") if k in df.columns]
+    return ", ".join(parts)
+
+
+def histogram(ax, df: pd.DataFrame, feat: str, c: Optional[dict] = None, noun: str = "values") -> pd.DataFrame:
     c = {**DEFAULT_COLORS, **(c or {})}
     v = df[feat].replace([np.inf, -np.inf], np.nan).dropna().to_numpy()
     out = pd.DataFrame({feat: v})
     if len(v):
-        ax.hist(v, bins=min(40, max(5, int(np.sqrt(len(v))))), color=c["acc"], edgecolor=c["bg"], alpha=0.9)
+        counts, edges, _ = ax.hist(v, bins=min(40, max(5, int(np.sqrt(len(v))))), color=c["acc"], edgecolor=c["bg"],
+                                   alpha=0.9)
+
+        def hover(x, y):
+            if not edges[0] <= x <= edges[-1]:
+                return None
+            i = min(int(np.searchsorted(edges, x, side="right")) - 1, len(counts) - 1)
+            return (f"{feat} {_num(edges[i])} to {_num(edges[i + 1])}\n{int(counts[i])} {noun} "
+                    f"({100 * counts[i] / len(v):.1f}% of {len(v):,})"), (x, float(counts[i]))
+
+        ax.eegs_hover = hover
+        ax.yaxis.get_major_locator().set_params(integer=True)        # counts are whole numbers
     ax.set_xlabel(feat)
-    ax.set_ylabel("Count")
+    ax.set_ylabel(f"Number of {noun}")
     ax.set_title(f"Distribution of {feat}  (n = {len(v):,})", color=c["fg"], fontsize=10)
     _style(ax, c)
     return out
@@ -43,9 +74,17 @@ def by_group(ax, df: pd.DataFrame, feat: str, group: str, one_row_per_group: boo
     grp = d.groupby(group, sort=False)[feat]
     order = list(grp.groups.keys())[:MAX_GROUPS]
     data = [grp.get_group(o).dropna().to_numpy() for o in order]
+    # bars only when every group really has a single value; otherwise a bar would show just the first row
+    one_row_per_group = one_row_per_group and all(len(x) <= 1 for x in data)
     if one_row_per_group:
         ax.bar(range(len(order)), [x[0] if len(x) else np.nan for x in data], color=c["acc"])
         ax.set_xticks(range(len(order)))
+
+        def hover(x, y):
+            i = int(round(x))
+            if not (0 <= i < len(order) and abs(x - i) <= 0.4 and len(data[i])):
+                return None
+            return f"{group} {order[i]}\n{feat} = {_num(data[i][0])}", (i, float(data[i][0]))
     else:
         keep = [i for i, x in enumerate(data) if len(x)]
         order, data = [order[i] for i in keep], [data[i] for i in keep]
@@ -54,6 +93,16 @@ def by_group(ax, df: pd.DataFrame, feat: str, group: str, one_row_per_group: boo
                        medianprops=dict(color=c["bg"]), whiskerprops=dict(color=c["mu"]),
                        capprops=dict(color=c["mu"]), flierprops=dict(markeredgecolor=c["mu"], markersize=3))
         ax.set_xticks(range(1, len(order) + 1))
+
+        def hover(x, y):
+            i = int(round(x)) - 1
+            if not (0 <= i < len(data) and abs(x - i - 1) <= 0.4):
+                return None
+            q1, med, q3 = np.percentile(data[i], [25, 50, 75])
+            return (f"{group} {order[i]}  (n = {len(data[i]):,})\nmedian {_num(med)}, mean {_num(data[i].mean())}\n"
+                    f"25-75%: {_num(q1)} to {_num(q3)}\nmin {_num(data[i].min())}, max {_num(data[i].max())}\n"
+                    f"at pointer: {_num(y)}"), (x, y)
+    ax.eegs_hover = hover
     ax.set_xticklabels([str(o) for o in order], rotation=60, ha="right", fontsize=8)
     ax.set_xlabel(group)
     ax.set_ylabel(feat)
@@ -70,6 +119,16 @@ def scatter(ax, df: pd.DataFrame, f1: str, f2: str, c: Optional[dict] = None) ->
     if len(sub) > SCATTER_MAX_POINTS:
         sub = sub.sample(n=SCATTER_MAX_POINTS, random_state=0)
     ax.scatter(sub[f1], sub[f2], s=14, color=c["acc"], alpha=0.7, linewidths=0)
+    xs, ys = sub[f1].to_numpy(dtype=float), sub[f2].to_numpy(dtype=float)
+
+    def hover(x, y):
+        i = _nearest(ax, xs, ys, x, y)
+        if i is None:
+            return None
+        head = _row_label(df, sub.index[i])
+        return (f"{head}\n" if head else "") + f"{f1} = {_num(xs[i])}\n{f2} = {_num(ys[i])}", (xs[i], ys[i])
+
+    ax.eegs_hover = hover
     ax.set_xlabel(f1)
     ax.set_ylabel(f2)
     title = f"{f2} vs {f1}"
@@ -92,7 +151,18 @@ def matrix(fig, ax, mat, channels, key: str, title: str = "", c: Optional[dict] 
     ax.tick_params(colors=c["mu"])
     ax.xaxis.label.set_color(c["fg"])
     ax.yaxis.label.set_color(c["fg"])
-    return pd.DataFrame(np.asarray(mat, dtype=float), index=channels, columns=channels)
+    values = np.asarray(mat, dtype=float)
+    directed = conn_view.info_for(key)["directed"]
+
+    def hover(x, y):
+        i, j = int(round(y)), int(round(x))
+        if not (0 <= i < len(channels) and 0 <= j < len(channels)) or i == j:
+            return None
+        link = "→" if directed else "–"
+        return f"{channels[i]} {link} {channels[j]}\n{conn_view.info_for(key)['label']} = {_num(values[i, j])}", (j, i)
+
+    ax.eegs_hover = hover
+    return pd.DataFrame(values, index=channels, columns=channels)
 
 
 # ───────────────────────────── PCA of the feature table (exploration, Update 15) ─────────────────────────────
@@ -152,6 +222,26 @@ def pca_plot(fig, df: pd.DataFrame, feats, group: Optional[str], c: Optional[dic
     a2.bar(x, 100 * ev, color=c["acc"], alpha=0.9)
     a2.plot(x, 100 * np.cumsum(ev), color=c["fg"], marker="o", markersize=3, linewidth=1)
     a2.set_xticks(x)
+    cum = 100 * np.cumsum(ev)
+
+    def hover_scree(px, py):
+        i = int(round(px)) - 1
+        if not (0 <= i < len(ev) and abs(px - i - 1) <= 0.45):
+            return None
+        return f"PC{i + 1}\nvariance {100 * ev[i]:.1f}%\ncumulative {cum[i]:.1f}%", (i + 1, 100 * ev[i])
+
+    a2.eegs_hover = hover_scree
+    if len(ev) >= 2:
+        px1, py1 = sc["PC1"].to_numpy(dtype=float), sc["PC2"].to_numpy(dtype=float)
+
+        def hover_scores(px, py):
+            i = _nearest(a1, px1, py1, px, py)
+            if i is None:
+                return None
+            head = _row_label(df, sc.index[i])
+            return (f"{head}\n" if head else "") + f"PC1 = {_num(px1[i])}\nPC2 = {_num(py1[i])}", (px1[i], py1[i])
+
+        a1.eegs_hover = hover_scores
     a2.set_xlabel("Component")
     a2.set_ylabel("Variance explained (%)")
     a2.set_title("Scree plot (line = cumulative)", color=c["fg"], fontsize=10)

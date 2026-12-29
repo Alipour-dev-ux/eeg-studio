@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFileDialog, QFrame
                                QLabel, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QStyledItemDelegate,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from ..widgets import BasePage, Card, hint, muted, page_title, row, spin
+from ..widgets import scrollable, BasePage, Card, hint, muted, page_title, row, spin
 
 STATE_TEXT = {"queued": "Queued", "running": "Running", "ok": "Done", "failed": "Failed",
               "skipped": "Skipped (already done)", "cancelled": "Cancelled"}
@@ -125,7 +125,14 @@ class RunPage(BasePage):
         self._raw: list[tuple] = []
         self._log_lines: list[str] = []
 
-        root = QVBoxLayout(self)
+        # 1.16.0: the whole page scrolls, so nothing is cut off in a small window
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        area = scrollable(inner)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        outer.addWidget(area)
+        root = QVBoxLayout(inner)
         root.setContentsMargins(28, 24, 28, 24)
         root.setSpacing(12)
         root.addWidget(page_title("Run", "Results are saved per subject as soon as each one finishes, so a "
@@ -186,6 +193,7 @@ class RunPage(BasePage):
         h.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         self._delegate = ProgressDelegate(self.table)
         self.table.setItemDelegateForColumn(2, self._delegate)
+        self.table.setMinimumHeight(220)
         split.addWidget(self.table)
 
         logw = QWidget()
@@ -199,10 +207,13 @@ class RunPage(BasePage):
         self.log.setObjectName("Log")
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(20000)
+        self.log.setMinimumHeight(200)
         ll.addWidget(self.log, 1)
         split.addWidget(logw)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
+        split.setChildrenCollapsible(False)
+        split.setMinimumHeight(480)
         root.addWidget(split, 1)
 
         self._flush_timer = QTimer(self)
