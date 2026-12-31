@@ -1,0 +1,13 @@
+measure,tool,kind,passed,n,pearson,spearman,median_abs_rel_diff,max_abs_rel_diff,value,limit
+"HR_Mean, same R peaks",neurokit2,exact,True,24,0.9999999999999998,0.9999999999999999,6.322302299370784e-17,2.8359560625782857e-16,,
+"HRV_SDNN, same R peaks",neurokit2,exact,True,24,1.0,0.9999999999999999,6.3834263664817864e-15,3.76007834255689e-14,,
+"HRV_RMSSD, same R peaks",neurokit2,exact,True,24,1.0,0.9999999999999999,1.2417178058795386e-14,4.483368625114191e-14,,
+"HRV_pNN50, same R peaks",neurokit2,exact,False,24,0.9999997826771516,1.0,0.0025996998284733954,0.003663003663003729,,
+"[matched] HRV_pNN50, same R peaks, NeuroKit2 x N/(N-1)",neurokit2,exact,True,24,1.0,1.0,0.0,1.7828163188162516e-16,,
+"HR_Mean, each tool's own R peaks",neurokit2,close,True,24,0.9999923160253683,0.9999999999999999,1.541390109231739e-16,0.0035971223021584943,,
+"HRV_SDNN, each tool's own R peaks",neurokit2,close,True,24,0.9997408765814882,0.9999999999999999,0.0037678501452069997,0.03760117652331646,,
+"HRV_RMSSD, each tool's own R peaks",neurokit2,close,True,24,0.9996591156010122,0.997391304347826,0.0043340239548283945,0.11294606615676386,,
+"HRV_pNN50, each tool's own R peaks",neurokit2,close,True,24,0.9998287176634034,0.9991266375545852,0.004080212429865126,0.16666666666666663,,
+R peaks: sensitivity (share of NeuroKit2's beats paired),neurokit2,hrv,True,9335,,,,,0.9996786288162828,0.995
+R peaks: positive predictive value (share of EEG Studio's beats paired),neurokit2,hrv,True,9335,,,,,0.9998928533161898,0.995
+R peaks: median |timing difference| in ms,neurokit2,hrv,True,9335,,,,,0.0,8.0

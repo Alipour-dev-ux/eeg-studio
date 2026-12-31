@@ -172,3 +172,27 @@ def graph_metrics_ref(w):
                     bc[v] += sigma[s, v] * sigma[v, t] / sigma[s, t]
     out["Betweenness_Avg"] = float((bc / ((n - 1) * (n - 2))).mean())
     return out
+
+
+# HRV time domain, from the Task Force of the ESC and NASPE (1996). RR (NN) intervals in ms.
+def sdnn_ref(rr_ms):
+    """SDNN: standard deviation of the NN intervals (sample SD, divided by n - 1)."""
+    rr = [float(v) for v in rr_ms]
+    mean = sum(rr) / len(rr)
+    return (sum((v - mean) ** 2 for v in rr) / (len(rr) - 1)) ** 0.5
+
+
+def rmssd_ref(rr_ms):
+    """RMSSD: square root of the mean of the squared differences between successive NN intervals."""
+    rr = [float(v) for v in rr_ms]
+    d = [rr[i + 1] - rr[i] for i in range(len(rr) - 1)]
+    return (sum(v * v for v in d) / len(d)) ** 0.5
+
+
+def pnn50_ref(rr_ms, per="differences"):
+    """pNN50 in percent: NN50 (successive differences larger than 50 ms) divided by the number of successive differences
+    (N - 1, per='differences') or by the number of NN intervals (N, per='intervals'; the Task Force wording, and NeuroKit2)."""
+    rr = [float(v) for v in rr_ms]
+    d = [abs(rr[i + 1] - rr[i]) for i in range(len(rr) - 1)]
+    nn50 = sum(1 for v in d if v > 50.0)
+    return 100.0 * nn50 / (len(d) if per == "differences" else len(rr))

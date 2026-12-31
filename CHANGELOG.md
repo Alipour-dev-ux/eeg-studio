@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed: HRV (`eeg-studio-cli hrv`) stopped with an IndexError when fewer than two RR intervals fell in the plausible 0.3-2.0 s range (for example a very fast rhythm or a poor ECG channel). The variability measures are now NaN in that case; no other value changes.
+- Validation: HRV from an ECG channel (R peaks, HR, SDNN, RMSSD, pNN50) is checked against known answers (`tests/test_validation_hrv.py`) and compared with NeuroKit2 0.3.0 on synthetic ECG (`validation/compare_hrv.py`, `validation_results/REPORT_hrv.md`). Differences found: pNN50 is divided by the N - 1 successive differences (NeuroKit2: the N intervals), and a weak beat just below the detection threshold can be missed (3 of 9,335 beats). No feature value changed.
 
 ## 1.16.2 - Update 23 (cross-check of the 1.8.0 measures)
 Cumulative: contains Updates 2-23. No algorithm and no feature value changed.
