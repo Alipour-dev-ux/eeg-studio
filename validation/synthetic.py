@@ -54,3 +54,18 @@ def fgn(n, hurst, seed=0):
     w[i] = np.sqrt(lam[i] / (2 * m)) * (z[i] + 1j * z2[i])
     w[m - i] = np.conj(w[i])
     return np.fft.fft(w).real[:n]
+
+
+def ecg_known_beats(beats, n, fs):
+    """Synthetic ECG of n samples: one fixed beat shape (P, Q, R, S and T waves as Gaussians) with its R maximum at each
+    sample in `beats`. Every beat is identical and there is no noise, so the true R peaks and RR intervals are known."""
+    t = np.arange(n) / fs
+    waves = ((-0.16, 0.020, 0.12), (-0.035, 0.010, -0.12), (0.0, 0.010, 1.0), (0.035, 0.010, -0.25), (0.25, 0.040, 0.30))
+    x = np.zeros(n)
+    half = int(0.5 * fs)
+    for b in beats:
+        a, z = max(0, b - half), min(n, b + half)
+        tt = t[a:z] - t[b]
+        for mu, sd, amp in waves:                       # (offset from R in s, SD in s, amplitude) of P, Q, R, S, T
+            x[a:z] += amp * np.exp(-((tt - mu) ** 2) / (2 * sd ** 2))
+    return x
