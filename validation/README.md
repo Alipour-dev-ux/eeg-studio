@@ -41,3 +41,13 @@ NaN handling; and disconnected-graph path-length behavior. These tests complemen
 
 The graph metrics are therefore covered by the current validation tests; they should not be listed as an outstanding
 validation area.
+
+## HRV from an ECG channel (issue #8, part 1)
+`tests/test_validation_hrv.py` (CI, numpy and scipy only): a synthetic ECG repeats one fixed beat shape at sample-exact
+times (`synthetic.ecg_known_beats`) at 250, 500 and 1000 Hz. R peaks must be within one sample of the true beats, every RR
+interval must be recovered exactly, and HR, SDNN, RMSSD and pNN50 must equal the Task Force (1996) definitions in
+`reference_defs.py`. `compare_hrv.py` (run on your own machine; `pip install neurokit2`) compares the R peaks and these four
+values with NeuroKit2 on 24 synthetic ECGSYN recordings. Limits: `thresholds.json` version 3 (`hrv` block), committed before
+the first run. Results and the differences found: `validation_results/REPORT_hrv.md`. EEG Studio divides NN50 by the number
+of successive differences (N - 1); NeuroKit2 and the Task Force wording divide by the number of intervals (N). Not covered
+yet: LF, HF and LF/HF, and real ECG.
