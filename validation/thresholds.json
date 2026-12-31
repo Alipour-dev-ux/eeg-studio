@@ -1,6 +1,6 @@
 {
-  "_comment": "Agreement thresholds fixed BEFORE running the comparison (committed with the kit). Do not change them after seeing results; if a threshold is changed, say so and why in the paper. Version 2 (13 Dec 2026) ADDS the 'known_answer_round2' block and the external-comparison rules for round 2; the version 1 values are unchanged. The new values were derived from theory before the new tests were run.",
-  "version": 2,
+  "_comment": "Agreement thresholds fixed BEFORE running the comparison (committed with the kit). Do not change them after seeing results; if a threshold is changed, say so and why in the paper. Version 2 (13 Dec 2026) ADDS the 'known_answer_round2' block and the external-comparison rules for round 2; the version 1 values are unchanged. The new values were derived from theory before the new tests were run. Version 3 (31 Dec 2026) ADDS the 'hrv' block (issue #8, part 1: HRV from an ECG channel); the version 1 and 2 values are unchanged. The 'hrv' values and the agreement class of every HRV row were fixed before the first run of tests/test_validation_hrv.py and validation/compare_hrv.py.",
+  "version": 3,
   "exact": {
     "max_abs_rel_diff": 1e-06,
     "note": "same definition, same parameters: values must agree to numerical precision"
@@ -57,5 +57,14 @@
     "lz_sine_max": 0.3,
     "hurst_fgn_mean_abs_tol": 0.1,
     "_hurst_fgn_note": "Added after the first LEMON round-2 report (13 Dec 2026): the Hurst comparison with NeuroKit2 failed, so a series with known H was added. 0.10 is about two standard deviations of one 500-sample estimate; chosen after a diagnostic run of EEG Studio's own estimator, not before."
+  },
+  "hrv": {
+    "_note": "Known answer: one fixed beat shape (P, Q, R, S, T) placed at sample-exact times, so a time-invariant detector must return every RR interval exactly (a constant offset between the detected and the true R peak cancels in RR); a refined peak may sit one sample from the R maximum because the Q and S waves make the filtered beat slightly asymmetric. NeuroKit2: beats are matched within the 150 ms window of ANSI/AAMI EC57; 0.995 allows about two missed or extra beats in a 5-minute recording at 75 bpm; 8 ms is two samples at 250 Hz (a constant offset does not change RR-based measures). HRV values use the existing rules: 'exact' when NeuroKit2 is given EEG Studio's own R peaks (only the formulas differ), 'close' when each tool detects its own peaks.",
+    "known_answer_peak_tol_samples": 1,
+    "known_answer_rr_max_abs_err_samples": 0,
+    "r_peak_match_window_ms": 150.0,
+    "r_peak_sensitivity_min": 0.995,
+    "r_peak_ppv_min": 0.995,
+    "r_peak_timing_median_abs_ms_max": 8.0
   }
 }
