@@ -35,8 +35,7 @@ PRESETS: Dict[str, dict] = {
                                             "notch": "skip", "bandpass": "always", "rereference": "auto"},
                      "ica": False, "asr": False, "channel_mode": "common"},
         "notes": ["CHBMP is recorded at 200 Hz, band-passed 0.5-50 Hz, with a 60 Hz notch already applied and a linked-earlobe reference.",
-                  "Because the data stop at 50 Hz, the low-pass is kept at 40 Hz and measures that need gamma above about 40 Hz are not reliable. "
-                  "Muscle checks in the 25-100 Hz range of the Data Quality Checker are skipped for such files.",
+                  "Because the data stop at 50 Hz, the low-pass is kept at 40 Hz and measures that need gamma above about 40 Hz are not reliable. ",
                   "Montages have 64 or 120 scalp channels plus EOG/ECG: keep 'common healthy channels' so subjects stay comparable.",
                   "The brain-state labels (eyes closed baseline, eyes open/closed reactivity, hyperventilation) come from the file or marker names: select them in Conditions."],
     },

@@ -1,9 +1,9 @@
-"""EEG Studio Feature Extraction. The version is shared by the whole suite and read from version.json (fallback below)."""
+"""EEG Studio Feature Extraction. The version is read from version.json (fallback below)."""
 import json as _json
 from pathlib import Path as _P
 
 
-def _suite_version(default="1.16.2"):
+def _read_version(default="1.17.1"):
     for up in range(1, 5):
         try:
             p = _P(__file__).resolve().parents[up] / "version.json"
@@ -16,4 +16,4 @@ def _suite_version(default="1.16.2"):
     return default
 
 
-__version__ = _suite_version()
+__version__ = _read_version()

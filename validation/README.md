@@ -31,7 +31,7 @@ entropy, DFA) and NeuroKit2 (Sevcik, Hurst). Thresholds: `thresholds.json` versi
 before the new tests were run). Not covered yet: correlation dimension, Lyapunov, RQA, MF-DFA, EMD, DWT, specparam,
 and connectivity measures other than coherence and wPLI^2.
 
-## Round 3: graph metrics
+## Graph metrics
 `tests/test_validation_graph.py` checks graph metrics against known-answer graphs and independent NumPy reference
 implementations in `validation/reference_defs.py` (the references do not use NetworkX). Coverage includes average degree,
 average clustering, path length, global efficiency and average betweenness; complete and star graph expectations;

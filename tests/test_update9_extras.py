@@ -47,8 +47,8 @@ class TestExtras(unittest.TestCase):
             ecg += np.exp(-((t - b) ** 2) / (2 * 0.012 ** 2))
         ecg += 0.02 * np.random.default_rng(1).normal(size=len(t))
         r = HRV.hrv_from_ecg(ecg, fs)
-        self.assertEqual(set(r), {"HR_Mean", "HRV_SDNN", "HRV_RMSSD", "HRV_pNN50", "HRV_LF", "HRV_HF", "HRV_LF_HF"})
-        self.assertTrue(all(np.isnan(v) for v in r.values()))
+        self.assertEqual(r["HRV_quality"], "unreliable")
+        self.assertTrue(all(np.isnan(r[k]) for k in ("HR_Mean", "HRV_SDNN", "HRV_RMSSD", "HRV_pNN50", "HRV_LF", "HRV_HF", "HRV_LF_HF")))
 
     def test_nbs(self):
         rng = np.random.default_rng(2)
@@ -66,6 +66,43 @@ class TestExtras(unittest.TestCase):
         top = r1["components"][0]
         self.assertLess(top["p"], 0.05)
         self.assertTrue(set(sub) <= set(top["nodes"]))
+
+
+def _ecg(beats, fs=250.0, dur=120, seed=0):
+    t = np.arange(0, dur, 1 / fs)
+    x = 0.02 * np.random.default_rng(seed).normal(size=len(t))
+    for b in beats:
+        x += np.exp(-((t - b) ** 2) / (2 * 0.012 ** 2))
+    return x
+
+
+class TestHrvArtefacts(unittest.TestCase):
+    base = np.arange(0.4, 120, 0.8)
+
+    def test_one_missed_extra_or_early_beat_does_not_inflate(self):
+        early = self.base.copy()
+        early[70] -= 0.3
+        for beats in (np.delete(self.base, 70), np.sort(np.append(self.base, self.base[70] + 0.4)), early):
+            r = HRV.hrv_from_ecg(_ecg(beats), 250.0)
+            self.assertLess(r["HRV_RMSSD"], 5.0)
+            self.assertLess(r["HRV_SDNN"], 5.0)
+            self.assertAlmostEqual(r["HR_Mean"], 75.0, delta=0.2)
+            self.assertGreater(r["HRV_artefact_pct"], 0.0)
+            self.assertEqual(r["HRV_quality"], "ok")
+
+    def test_real_variability_is_not_removed(self):
+        b = [0.4]
+        while b[-1] < 119:
+            b.append(b[-1] + 0.9 + 0.06 * np.sin(2 * np.pi * 0.25 * b[-1]))
+        r = HRV.hrv_from_ecg(_ecg(b), 250.0)
+        self.assertEqual(r["HRV_artefact_pct"], 0.0)
+        self.assertGreater(r["HRV_RMSSD"], 40.0)
+
+    def test_signal_without_ecg_is_marked_unreliable(self):
+        for seed in range(5):
+            r = HRV.hrv_from_ecg(np.random.default_rng(10 + seed).normal(size=30000), 250.0)
+            self.assertEqual(r["HRV_quality"], "unreliable")
+            self.assertTrue(np.isnan(r["HR_Mean"]) and np.isnan(r["HRV_RMSSD"]))
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ class Spectral(unittest.TestCase):
             installed = False
         if installed:           # skipTest raises an Exception subclass, so it must not be called inside the try block above
             self.skipTest("specparam installed")
-        with self.assertRaisesRegex(RuntimeError, "Optional libraries"):
+        with self.assertRaisesRegex(RuntimeError, "pip install specparam"):
             MSP.specparam_fit(noise(1000), FS)
 
 

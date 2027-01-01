@@ -9,7 +9,7 @@ What it does (all steps are logged, nothing is hidden):
      At most `max_remove` components are removed (strongest frontal ratio first).
   3. The recording is rebuilt without them.
 Not done: heartbeat, muscle and line-noise components are NOT detected (no ICLabel). Check the log line of every recording; for a thesis,
-report the rule and the thresholds, and look at a few recordings before and after (Signal Viewer).
+report the rule and the thresholds, and look at a few recordings before and after (in any EEG viewer).
 Needs: data high-passed at 1 Hz or more (slow drifts make FastICA unstable), at least ~20 x k^2 samples for k components (Onton et al.).
 """
 from __future__ import annotations

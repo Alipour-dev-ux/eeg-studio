@@ -1,6 +1,6 @@
 # Validation report
 
-Data: real epochs from C:\Users\PallaDium\Desktop\EEG-softwares\Article_workflow\lemon_epoch; shape (600, 10, 500); sfreq 250.0 Hz
+Data: real LEMON epochs (local folder); shape (600, 10, 500); sfreq 250.0 Hz
 Thresholds: validation/thresholds.json (version 2)
 
 | measure | reference tool | version | rule | pearson | spearman | median rel diff | max rel diff | passed |

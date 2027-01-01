@@ -5,40 +5,56 @@
   python -m eeg_studio.extras_cli ersp --edf file.edf --events events.csv --out ersp.csv [--fmin 4 --fmax 40 --tmin -1 --tmax 1.5 --baseline -0.5,-0.1]
   python -m eeg_studio.extras_cli hrv --edf file.edf --ecg-channel ECG --out hrv.csv
   python -m eeg_studio.extras_cli nbs --group-a DIR_A --group-b DIR_B --out nbs.csv [--matrix PLI --threshold 3.0 --perms 1000]
-events.csv: one column named 'time' (seconds) [optional 'condition'].  EDF reading uses the Data Quality Checker reader (no MNE needed).
+events.csv: one column named 'time' (seconds) [optional 'condition'].  --edf takes any format EEG Studio reads (EDF, BDF, BrainVision, EEGLAB, ...), loaded with MNE.
 """
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 
-def _reader():
-    root = Path(__file__).resolve().parents[2]
-    for c in (root / "DataQualityChecker", root.parent / "DataQualityChecker", root):
-        if (c / "dq_split.py").exists():
-            sys.path.insert(0, str(c))
-    import dq_insight as di
-    import dq_split as sp
-    return sp, di
+def _header_factor(raw, name, edf_like):
+    """Factor that turns MNE's value back into the number written in the file.
+
+    EDF, BDF and GDF: MNE scales only channels whose header unit it reads as microvolt or millivolt.
+    Other formats: MNE holds volts, which are given here in microvolts.
+    """
+    if edf_like:
+        return {"\u00b5V": 1e6, "mV": 1e3}.get(raw._orig_units.get(name), 1.0)
+    unit = raw.info["chs"][raw.ch_names.index(name)]["unit"]
+    return 1e6 if unit == 107 else 1.0                         # 107 = FIFF_UNIT_V
+
+
+def _open(path, **kwargs):
+    """Open one recording with the EEG Studio loader. Every channel is read as a measured signal."""
+    from .core.dataset import read_raw_file
+    edf_like = Path(path).suffix.lower() in (".edf", ".bdf", ".gdf")
+    if edf_like:
+        kwargs["stim_channel"] = False
+    try:
+        return read_raw_file(str(path), **kwargs), edf_like
+    except (ValueError, RuntimeError) as e:
+        raise SystemExit(str(e))
+
+
+def _values(raw, edf_like, names):
+    data = raw.get_data(picks=[raw.ch_names.index(n) for n in names])
+    return data * np.array([[_header_factor(raw, n, edf_like)] for n in names])
 
 
 def load(edf, channels=None):
-    sp, di = _reader()
-    info = sp.read_info(edf)
-    meta = di.signal_meta(info)
-    idx = info.eeg_signals()
-    labs = [info.labels[i] for i in idx]
+    """(X (channels, samples), sampling rate, channel names) in the unit of the file (usually microvolt)."""
+    raw, edf_like = _open(edf)
+    names = list(raw.ch_names)
     if channels:
         want = [c.strip().upper() for c in channels.split(",")]
-        idx = [i for i in idx if any(info.labels[i].upper().replace("EEG", "").strip(" -_").startswith(w) for w in want)]
-    w = di.read_window(info, 0, info.duration, idx, meta)
-    L = min(len(s["y"]) for s in w["signals"])
-    return np.vstack([s["y"][:L] for s in w["signals"]]), float(w["signals"][0]["fs"]), [s["label"] for s in w["signals"]]
+        names = [n for n in names if any(n.upper().replace("EEG", "").strip(" -_").startswith(w) for w in want)]
+        if not names:
+            raise SystemExit(f"none of the requested channels is in this file (channels: {', '.join(raw.ch_names)})")
+    return _values(raw, edf_like, names), float(raw.info["sfreq"]), names
 
 
 def main(argv=None):
@@ -94,16 +110,14 @@ def main(argv=None):
 
 def _hrv(n):
     from .core import hrv as HRV
-    sp, di = _reader()
-    info = sp.read_info(n.edf)
-    meta = di.signal_meta(info)
-    idx = [i for i, l in enumerate(info.labels) if n.ecg_channel.upper() in l.upper()]
-    if not idx:
-        raise SystemExit(f"no channel containing '{n.ecg_channel}' in this file (channels: {', '.join(info.labels)})")
-    w = di.read_window(info, 0, info.duration, idx[:1], meta)
-    s = w["signals"][0]
-    r = HRV.hrv_from_ecg(np.asarray(s["y"], float), float(s["fs"]))
-    pd.DataFrame([{"channel": s["label"], **r}]).to_csv(n.out, index=False)
+    header, edf_like = _open(n.edf, preload=False)
+    match = [c for c in header.ch_names if n.ecg_channel.upper() in c.upper()]
+    if not match:
+        raise SystemExit(f"no channel containing '{n.ecg_channel}' in this file (channels: {', '.join(header.ch_names)})")
+    # EDF, BDF and GDF: read this channel alone, so that it keeps its own sampling rate
+    raw, edf_like = _open(n.edf, include=match[:1]) if edf_like else _open(n.edf)
+    r = HRV.hrv_from_ecg(_values(raw, edf_like, match[:1])[0], float(raw.info["sfreq"]))
+    pd.DataFrame([{"channel": match[0], **r}]).to_csv(n.out, index=False)
     print(r)
 
 

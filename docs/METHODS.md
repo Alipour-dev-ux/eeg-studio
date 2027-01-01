@@ -1,4 +1,4 @@
-# EEG Studio: methods and stated limitations (1.16.2)
+# EEG Studio: methods and stated limitations (1.17.1)
 
 Written from the code. The full table (definition, formula, parameters, shortest epoch, reference, limitation) is `EEG_Studio_measures_reference.csv`.
 
@@ -55,3 +55,6 @@ Graph measures use one connectivity matrix (auto = PLI if enabled), absolute wei
 ## Shortest epoch
 
 The table column `min_samples_250Hz` is the shortest epoch at which a measure returns a value. It does not mean the value is stable. `iaf_bands` needs 512 samples, more than the default 2 s at 250 Hz (500 samples).
+
+## Heart-rate variability (command `extras_cli hrv`)
+R peaks are found with a Pan-Tompkins-style detector. An RR interval is left out when it is outside 0.3-2.0 s or differs by more than 20 % from the median of up to 5 intervals on each side. RMSSD and pNN50 use successive differences between two usable neighbours only. HRV_quality is "ok" up to 5 % left out, "check" up to 20 %, and "unreliable" above that (all values NaN). These limits are project choices, not a published classifier. Rhythms with strong true irregularity, such as atrial fibrillation or frequent ectopy, will be marked unreliable; this tool is not for clinical rhythm analysis. It was tested on synthetic ECG only.
