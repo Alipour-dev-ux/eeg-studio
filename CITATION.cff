@@ -4,7 +4,7 @@ title: "EEG Studio: Feature Extraction"
 version: "1.17.1"
 type: software
 license: MIT
-date-released: "2026-12-31"
+date-released: "2027-1-2"
 doi: "10.5281/zenodo.25130055"
 authors:
   - given-names: "Mohammad T."
