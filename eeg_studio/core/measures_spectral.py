@@ -49,7 +49,7 @@ def multitaper_band_power(x, fs, nw=3.0):
 # =============================================================== S2 specparam (optional library)
 def specparam_fit(x, fs, fmin=2.0, fmax=40.0):
     """Periodic / aperiodic separation with the real specparam (FOOOF) algorithm. Needs the 'specparam' library
-    (Hub > Optional libraries). Without it every value is NaN and the run log says so once."""
+    (pip install specparam). Without it every value is NaN and the run log says so once."""
     names = ("SP_Exponent", "SP_Offset", "SP_R2", "SP_N_Peaks", "SP_Alpha_CF", "SP_Alpha_PW")
     x = clean(x, 256)
     if x is None:
@@ -62,7 +62,7 @@ def specparam_fit(x, fs, fmin=2.0, fmax=40.0):
             from fooof import FOOOF as Model
             mode = "old"
         except Exception as e:      # noqa: BLE001
-            raise RuntimeError("specparam is not installed (Hub > Optional libraries installs it)") from e
+            raise RuntimeError("specparam is not installed (pip install specparam)") from e
     nper = int(min(len(x), max(256, 2 * fs)))
     f, p = welch(x, fs=fs, nperseg=nper)
     keep = (f >= max(fmin, f[1])) & (f <= min(fmax, fs / 2 - 1)) & (p > 0)

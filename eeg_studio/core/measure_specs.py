@@ -129,7 +129,7 @@ SINGLE_CHANNEL_SPECS += [
                 tuple([f"MT_Abs_{b}" for b in _BANDS] + [f"MT_Rel_{b}" for b in _BANDS]), False),
     MeasureSpec("specparam", "Periodic / aperiodic (specparam)", G_FREQ,
                 "Real specparam (FOOOF) fit of 2-40 Hz: exponent, offset, R2, number of peaks, alpha peak frequency and power. "
-                "Needs the optional library 'specparam' (Hub > Optional libraries).",
+                "Needs the optional library 'specparam' (pip install specparam).",
                 ("SP_Exponent", "SP_Offset", "SP_R2", "SP_N_Peaks", "SP_Alpha_CF", "SP_Alpha_PW"), False, True),
     MeasureSpec("iaf_bands", "IAF-anchored bands (Klimesch)", G_FREQ,
                 "Individual alpha frequency (multitaper peak, 7-14 Hz) and theta / alpha1-3 powers placed relative to it. "

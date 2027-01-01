@@ -249,7 +249,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _c=False, d=delta: self.change_font(d))
             v.addAction(a)
         h = mb.addMenu("&Help")
-        # same entries and order as the Hub, the Data Quality Checker and the Prediction Lab (1.15.1)
+        # Help menu entries
         for text, slot, sc in (("User guide (PDF)", self.open_guide, "F1"), ("How to cite / Terms", self.show_cite, ""), (None, None, ""),
                                ("System check", self.show_environment, ""), ("About", self.show_about, "")):
             if text is None:

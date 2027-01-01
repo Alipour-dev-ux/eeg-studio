@@ -115,7 +115,7 @@ def check(cfg: PipelineConfig) -> Dict:
         try:
             import specparam  # noqa: F401
         except Exception:  # noqa: BLE001
-            add(ERROR, "The measure 'specparam' needs the optional library specparam (Hub > Optional libraries).")
+            add(ERROR, "The measure 'specparam' needs the optional library specparam (pip install specparam).")
     try:
         import mne  # noqa: F401
     except Exception:  # noqa: BLE001

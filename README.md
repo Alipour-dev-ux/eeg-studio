@@ -2,17 +2,16 @@
 
 A desktop program (Windows) and Python package for **batch extraction of EEG features** without writing code: 43 single-channel measures (116 output columns: spectral, entropy/complexity, fractal, nonlinear, time-domain), 16 connectivity methods, graph metrics (20 columns) with Network-Based Statistic, PCA of the feature table, ERP/ERD, microstates, FAA, optional current source density (CSD) and HRV from an ECG channel. Runs in parallel over subjects, saves results incrementally and can resume.
 
-> Status: version 1.16.2. Many measures are checked against known answers and independent implementations (antropy, NeuroKit2, MNE-Connectivity); see [validation/](validation/README.md) for what passed, what differs by definition, and the documented limitations (for example the Hurst estimator on short epochs and the correlation dimension of very smooth signals). Not a medical device; for research use.
+> Status: version 1.17.1. Many measures are checked against known answers and independent implementations (antropy, NeuroKit2, MNE-Connectivity); see [validation/](validation/README.md) for what passed, what differs by definition, and the documented limitations (for example the Hurst estimator on short epochs and the correlation dimension of very smooth signals). Not a medical device; for research use.
 
 ## Install
 Python 3.11 or newer, 64-bit (tested in CI on 3.11, 3.12 and 3.13). The libraries are installed automatically by pip:
 ```
 python -m pip install .            # command-line runner and measures (no window)
 python -m pip install ".[gui]"     # plus the graphical program (PySide6)
-python -m pip install ".[gui,optional]"   # plus specparam and shap (each only needed for one method)
+python -m pip install ".[gui,optional]"   # plus specparam (only needed for one method)
 ```
 Run these inside the downloaded source folder. Or, without installing the package, `python -m pip install -r requirements.txt` (and `requirements-optional.txt`). Each release also carries a wheel and a source archive, attached automatically to the GitHub Release.
-Windows users can also use the installer package of the full EEG Studio suite (Hub, Data Quality Checker, Prediction Lab).
 
 ## Use
 Graphical program (needs the `gui` extra):
@@ -37,7 +36,7 @@ See [docs/PREPROCESSING_BOUNDARY.md](docs/PREPROCESSING_BOUNDARY.md). In short: 
 python -m pip install -e ".[dev]"       # or: python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
-The tests use synthetic signals with known answers and a fake MNE layer for the runner. Continuous integration runs them on Windows and Linux (Python 3.11 and 3.12).
+The tests use synthetic signals with known answers and a fake MNE layer for the runner. Continuous integration runs them on Windows and Linux (Python 3.11, 3.12 and 3.13).
 
 ## Cite
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25130055.svg)](https://doi.org/10.5281/zenodo.25130055)

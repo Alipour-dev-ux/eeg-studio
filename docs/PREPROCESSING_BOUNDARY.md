@@ -22,7 +22,7 @@ Changing the order or the settings changes the results, so the settings are part
 
 ## Not done (do it before, in EEGLAB / MNE-Python / your own pipeline)
 - Removal of heartbeat or muscle artifacts, ICLabel-style component classification (ASR repairs bursts only, see above)
-- Automatic bad-channel detection (use the Data Quality Checker or PREP / clean_rawdata and give the result as the channel list)
+- Automatic bad-channel detection (use PREP or clean_rawdata and give the result as the channel list)
 - Source localisation, re-referencing schemes other than average reference
 
 ## Rule of thumb

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eeg-studio"
-version = "1.16.2"
+version = "1.17.1"
 readme = "README.md"
 description = "EEG Studio: feature extraction (single-channel measures, connectivity, graph metrics) for resting-state EEG, with a Qt interface and a headless command line"
 requires-python = ">=3.10"
@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 gui = ["PySide6-Essentials", "openpyxl"]
-optional = ["specparam", "shap"]
+optional = ["specparam"]
 test = ["pytest"]
 dev = ["pytest", "PySide6-Essentials"]
 

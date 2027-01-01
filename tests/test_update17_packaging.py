@@ -1,4 +1,4 @@
-"""1.15.0: pyproject.toml matches the code (entry points resolve, version is the suite version, deps cover the imports)."""
+"""1.15.0: pyproject.toml matches the code (entry points resolve, version matches version.json, deps cover the imports)."""
 import importlib
 import pathlib
 import re
